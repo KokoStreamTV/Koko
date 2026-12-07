@@ -1,5 +1,6 @@
-//! Prepare the media tools associated with the pinned build-deps submodule.
+//! Prepare the media tools pinned by the Flatpak FFmpeg module.
 
+use serde_json::Value;
 use std::{
     env,
     error::Error,
@@ -10,6 +11,9 @@ use std::{
     },
     process::Command,
 };
+
+const RELEASE_DOWNLOAD_URL: &str = "https://github.com/LizardByte/build-deps/releases/download/";
+const FLATPAK_MODULE: &str = include_str!("linux/flatpak/modules/ffmpeg.json");
 
 type BuildResult<T> = Result<T, Box<dyn Error>>;
 
@@ -29,103 +33,48 @@ pub fn package_platform(target: &str) -> Option<&'static str> {
     }
 }
 
-// IDEs can inherit PATH before Git or Windows system tools were added to it.
+// IDEs can inherit PATH before Windows system tools were added to it.
 fn tool_command(program: &str) -> Command {
     #[cfg(windows)]
-    {
-        let executable = format!("{program}.exe");
+    if let Some(directory) = env::var_os("SystemRoot") {
         // Git Bash tar treats drive-letter archive paths as remote hosts.
-        if matches!(program, "curl" | "tar") {
-            if let Some(directory) = env::var_os("SystemRoot") {
-                let path = Path::new(&directory).join("System32").join(&executable);
-                if path.is_file() {
-                    return Command::new(path);
-                }
-            }
-        }
-        if let Some(path) = env::var_os("PATH").and_then(|path| {
-            env::split_paths(&path)
-                .map(|directory| directory.join(&executable))
-                .find(|path| path.is_file())
-        }) {
+        let path = Path::new(&directory)
+            .join("System32")
+            .join(format!("{program}.exe"));
+        if path.is_file() {
             return Command::new(path);
         }
-        if program == "git" {
-            for variable in [
-                "ProgramW6432",
-                "ProgramFiles",
-                "ProgramFiles(x86)",
-                "LOCALAPPDATA",
-            ] {
-                if let Some(directory) = env::var_os(variable) {
-                    let directory = PathBuf::from(directory);
-                    let directory = if variable == "LOCALAPPDATA" {
-                        directory.join("Programs")
-                    } else {
-                        directory
-                    };
-                    let path = directory.join("Git/cmd/git.exe");
-                    if path.is_file() {
-                        return Command::new(path);
-                    }
-                }
-            }
-        }
     }
+
     Command::new(program)
 }
 
-fn git_output(
-    directory: &Path,
-    args: &[&str],
-) -> BuildResult<String> {
-    let output = tool_command("git")
-        .arg("-C")
-        .arg(directory)
-        .args(args)
-        .output()
-        .map_err(|error| format!("Could not execute git: {error}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr)
-            .trim()
-            .to_owned()
-            .into());
+/// Read the release shared by the Flatpak sources that Renovate updates.
+fn release_tag(manifest: &str) -> BuildResult<String> {
+    let manifest: Value = serde_json::from_str(manifest)?;
+    let sources = manifest["sources"]
+        .as_array()
+        .ok_or("Missing Flatpak FFmpeg sources")?;
+    let mut release = None;
+    for source in sources {
+        let url = source["url"].as_str().ok_or("Missing Flatpak FFmpeg URL")?;
+        let (tag, _) = url
+            .strip_prefix(RELEASE_DOWNLOAD_URL)
+            .and_then(|path| path.split_once('/'))
+            .filter(|(tag, archive)| {
+                tag.starts_with('v')
+                    && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')
+                    && archive.ends_with("-ffmpeg-tools.tar.gz")
+            })
+            .ok_or_else(|| format!("Invalid build-deps FFmpeg tools URL: {url}"))?;
+        if release.is_some_and(|previous| previous != tag) {
+            return Err("Flatpak FFmpeg sources must use the same build-deps release".into());
+        }
+        release = Some(tag);
     }
-    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
-}
-
-pub fn release_tag(directory: &Path) -> BuildResult<String> {
-    if !directory.join(".git").exists() {
-        return Err("Initialize build-deps with: git submodule update --init \
-                    third-party/build-deps"
-            .into());
-    }
-    // Keep Cargo aware of detached HEAD changes even when source file contents are identical.
-    let git_dir = git_output(
-        directory,
-        &[
-            "rev-parse",
-            "--absolute-git-dir",
-        ],
-    )?;
-    for path in ["HEAD", "refs", "packed-refs"] {
-        println!(
-            "cargo:rerun-if-changed={}",
-            Path::new(&git_dir).join(path).display()
-        );
-    }
-    let tag = git_output(
-        directory,
-        &[
-            "describe",
-            "--tags",
-            "--exact-match",
-        ],
-    )?;
-    if !tag.starts_with('v') || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '.') {
-        return Err(format!("Invalid build-deps release tag: {tag}").into());
-    }
-    Ok(tag)
+    release
+        .map(str::to_owned)
+        .ok_or_else(|| "Missing Flatpak FFmpeg sources".into())
 }
 
 fn run(command: &mut Command) -> BuildResult<()> {
@@ -155,7 +104,6 @@ fn has_tools(
 }
 
 pub fn prepare(
-    workspace: &Path,
     out_dir: &Path,
     target: &str,
 ) -> BuildResult<Option<PathBuf>> {
@@ -187,42 +135,23 @@ pub fn prepare(
              KOKO_SKIP_FFMPEG_DOWNLOAD=1"
         )
     })?;
-    let submodule = workspace.join("third-party/build-deps");
-    let offline = env::var("CARGO_NET_OFFLINE").as_deref() == Ok("true");
-    let tag = match release_tag(&submodule) {
-        Ok(tag) => tag,
-        Err(error) => {
-            if offline || !submodule.join(".git").exists() {
-                return Err(error);
-            }
-            // Shallow submodule checkouts may not contain the release tag yet.
-            run(tool_command("git").arg("-C").arg(&submodule).args([
-                "fetch",
-                "--tags",
-                "--depth=1",
-            ]))?;
-            release_tag(&submodule).map_err(|_| {
-                "The build-deps submodule must be checked out at a published release tag"
-            })?
-        }
-    };
-    let package_dir = out_dir.join(format!("ffmpeg-{tag}")).join(platform);
+
+    let tag = release_tag(FLATPAK_MODULE)?;
+    let package_dir = out_dir.join(format!("ffmpeg-tools-{tag}")).join(platform);
     let root = package_dir.join("ffmpeg");
     if !has_tools(&root, extension) {
         fs::create_dir_all(&package_dir)?;
-        let archive_name = format!("{platform}-ffmpeg.tar.gz");
+        let archive_name = format!("{platform}-ffmpeg-tools.tar.gz");
         let archive = package_dir.join(&archive_name);
         if !archive.is_file() {
-            if offline {
+            if env::var("CARGO_NET_OFFLINE").as_deref() == Ok("true") {
                 return Err(format!(
                     "No cached build-deps package for {tag}/{platform}; set KOKO_FFMPEG_ROOT for \
                      an offline build"
                 )
                 .into());
             }
-            let url = format!(
-                "https://github.com/LizardByte/build-deps/releases/download/{tag}/{archive_name}"
-            );
+            let url = format!("{RELEASE_DOWNLOAD_URL}{tag}/{archive_name}");
             let partial = package_dir.join(format!("{archive_name}.part"));
             eprintln!("Downloading media tools from build-deps tag {tag} for {platform}");
             run(tool_command("curl")
@@ -257,10 +186,6 @@ pub fn prepare(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{
-        AtomicUsize,
-        Ordering,
-    };
 
     #[test]
     fn selects_target_packages_independently_of_the_host() {
@@ -281,66 +206,30 @@ mod tests {
         assert_eq!(package_platform("aarch64-linux-android"), None);
     }
 
-    static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(0);
-
-    fn fixture() -> PathBuf {
-        let directory = env::temp_dir().join(format!(
-            "koko-build-deps-{}-{}",
-            std::process::id(),
-            NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir(&directory).unwrap();
-        run(tool_command("git")
-            .arg("init")
-            .arg("--quiet")
-            .arg(&directory))
-        .unwrap();
-        run(tool_command("git").arg("-C").arg(&directory).args([
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "commit",
-            "--quiet",
-            "--allow-empty",
-            "-m",
-            "fixture",
-        ]))
-        .unwrap();
-        directory
+    fn flatpak_manifest(
+        x86_tag: &str,
+        arm_tag: &str,
+    ) -> String {
+        let x86_url = format!("{RELEASE_DOWNLOAD_URL}{x86_tag}/Linux-x86_64-ffmpeg-tools.tar.gz");
+        let arm_url = format!("{RELEASE_DOWNLOAD_URL}{arm_tag}/Linux-aarch64-ffmpeg-tools.tar.gz");
+        serde_json::json!({ "sources": [{ "url": x86_url }, { "url": arm_url }] }).to_string()
     }
 
     #[test]
-    fn uses_only_a_tag_on_the_current_submodule_commit() {
-        let directory = fixture();
-        run(tool_command("git")
-            .arg("-C")
-            .arg(&directory)
-            .args(["tag", "v2026.1004.34232"]))
-        .unwrap();
-        assert_eq!(release_tag(&directory).unwrap(), "v2026.1004.34232");
-        run(tool_command("git").arg("-C").arg(&directory).args([
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "commit",
-            "--quiet",
-            "--allow-empty",
-            "-m",
-            "untagged",
-        ]))
-        .unwrap();
-        assert!(release_tag(&directory).is_err());
+    fn reads_the_shared_release_from_the_flatpak_manifest() {
+        let manifest = flatpak_manifest("v2026.1.1", "v2026.1.1");
+        assert_eq!(release_tag(&manifest).unwrap(), "v2026.1.1");
+        assert!(release_tag(FLATPAK_MODULE).is_ok());
     }
 
     #[test]
-    fn refuses_an_uninitialized_submodule() {
+    fn rejects_different_releases_across_flatpak_sources() {
+        let manifest = flatpak_manifest("v2026.1.1", "v2026.1.2");
         assert!(
-            release_tag(Path::new("not-a-build-deps-checkout"))
+            release_tag(&manifest)
                 .unwrap_err()
                 .to_string()
-                .contains("git submodule update --init")
+                .contains("same build-deps release")
         );
     }
 
@@ -349,11 +238,7 @@ mod tests {
     fn finds_windows_build_tools_with_incomplete_path() {
         const CHILD_ENV: &str = "KOKO_TEST_WINDOWS_TOOLS_WITHOUT_PATH";
         if env::var(CHILD_ENV).as_deref() != Ok("1") {
-            let directory = env::temp_dir().join(format!(
-                "koko-tool-path-{}-{}",
-                std::process::id(),
-                NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
-            ));
+            let directory = env::temp_dir().join(format!("koko-tool-path-{}", std::process::id()));
             fs::create_dir(&directory).unwrap();
             for program in ["curl", "tar"] {
                 fs::write(directory.join(format!("{program}.exe")), b"PATH fixture").unwrap();
@@ -382,12 +267,6 @@ mod tests {
             fs::remove_dir_all(directory).unwrap();
             return;
         }
-        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        assert!(
-            release_tag(&workspace.join("third-party/build-deps"))
-                .unwrap()
-                .starts_with('v')
-        );
         for program in ["curl", "tar"] {
             let native = PathBuf::from(env::var_os("SystemRoot").unwrap())
                 .join("System32")
