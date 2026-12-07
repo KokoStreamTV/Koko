@@ -140,12 +140,7 @@ jobs:
 
       - name: Trust Alpine checkout
         if: contains(matrix.container, 'alpine')
-        run: |
-          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
-          git config --global --add safe.directory "${GITHUB_WORKSPACE}/third-party/build-deps"
-
-      - name: Initialize build-deps
-        run: git submodule update --init --depth=1 third-party/build-deps
+        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
 
       - name: Install Ubuntu dependencies
         if: matrix.container == '' && contains(matrix.os, 'ubuntu')

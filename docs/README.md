@@ -92,11 +92,8 @@ metadata:
       language: 'en-US'
 ```
 
-Local `cargo build`, `cargo run`, and `cargo test` prepare `ffmpeg` and `ffprobe` automatically from
-the release tag matching the current `third-party/build-deps` submodule commit. Initialize that submodule
-with `git submodule update --init third-party/build-deps`. Git, curl, and tar must be available on `PATH`.
-Downloads are cached in Cargo's build output directory; CI bundles tools from that same package.
-To update the dependency, check out a different published release tag in the submodule.
+Local `cargo build`, `cargo run`, and `cargo test` download and cache `ffmpeg` and `ffprobe` automatically.
+Install curl and tar and make them available on `PATH`.
 
 Packaged builds resolve omitted FFmpeg paths from `ffmpeg/bin` beside the Koko executable. Local builds
 also search the package prepared by Cargo. Explicit `ffmpeg_path` and `ffprobe_path` settings take precedence.
@@ -105,9 +102,7 @@ Set `KOKO_FFMPEG_ROOT` to an extracted build-deps package's `ffmpeg` directory t
 For an offline build, use that override or set `CARGO_NET_OFFLINE=true` with an already cached package.
 Set `KOKO_SKIP_FFMPEG_DOWNLOAD=1` to use tools supplied separately through settings or `PATH`.
 
-Flatpak uses `packaging/linux/flatpak/modules/ffmpeg.json`, matching Sunshine's downloads and extraction
-into `/app/ffmpeg`. Its launcher adds `/app/ffmpeg/bin` to `PATH`, and its offline build skips Cargo's download.
-The shared update workflow advances the build-deps submodule and refreshes the Flatpak module together.
+Flatpak includes `ffmpeg` and `ffprobe`.
 
 ## 📝 TODO
 This list is not all-inclusive, and just meant to be a very high level for the initial design.

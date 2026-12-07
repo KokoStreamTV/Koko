@@ -21,9 +21,15 @@ fn main() {
         "cargo:rerun-if-changed={}",
         workspace_root.join("packaging/ffmpeg.rs").display()
     );
+    println!(
+        "cargo:rerun-if-changed={}",
+        workspace_root
+            .join("packaging/linux/flatpak/modules/ffmpeg.json")
+            .display()
+    );
     let out_dir = env::var_os("OUT_DIR").expect("Failed to get OUT_DIR");
     let target = env::var("TARGET").expect("Failed to get TARGET");
-    let prepared = ffmpeg::prepare(workspace_root, Path::new(&out_dir), &target)
+    let prepared = ffmpeg::prepare(Path::new(&out_dir), &target)
         .expect("Failed to prepare build-deps media tools");
     let prepared = prepared
         .map(|path| path.display().to_string())
