@@ -206,11 +206,11 @@ pub fn prepare(
             })?
         }
     };
-    let package_dir = out_dir.join(format!("ffmpeg-{tag}")).join(platform);
+    let package_dir = out_dir.join(format!("ffmpeg-tools-{tag}")).join(platform);
     let root = package_dir.join("ffmpeg");
     if !has_tools(&root, extension) {
         fs::create_dir_all(&package_dir)?;
-        let archive_name = format!("{platform}-ffmpeg.tar.gz");
+        let archive_name = format!("{platform}-ffmpeg-tools.tar.gz");
         let archive = package_dir.join(&archive_name);
         if !archive.is_file() {
             if offline {
