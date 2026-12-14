@@ -6,6 +6,8 @@ use std::path::{
     PathBuf,
 };
 
+use std::sync::Arc;
+
 // lib imports
 #[cfg(target_os = "windows")]
 use tao::platform::windows::EventLoopBuilderExtWindows;
@@ -62,11 +64,11 @@ pub fn launch_with_shutdown(shutdown_signal: ShutdownSignal) {
 
     // set a menu event handler that forwards the event and wakes up the event loop
     let proxy = event_loop.create_proxy();
-    MenuEvent::set_event_handler(Some(move |event| {
+    MenuEvent::set_event_handler(Some(Arc::new(move |event| {
         proxy
             .send_event(UserEvent::MenuEvent(event))
             .expect("Menu event handler failed");
-    }));
+    })));
 
     let tray_menu = Menu::new();
 
@@ -231,7 +233,7 @@ pub fn launch_with_shutdown(shutdown_signal: ShutdownSignal) {
     });
 
     TrayIconEvent::set_event_handler(Option::<fn(TrayIconEvent)>::None);
-    MenuEvent::set_event_handler(Option::<fn(MenuEvent)>::None);
+    MenuEvent::set_event_handler(None);
 }
 
 fn icon_path() -> PathBuf {
