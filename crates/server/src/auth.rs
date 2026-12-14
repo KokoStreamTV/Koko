@@ -240,11 +240,8 @@ pub fn create_token(
         exp: expiration as usize,
     };
 
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret.as_ref()),
-    )
+    let key = EncodingKey::from_secret(secret.as_bytes())?;
+    encode(&Header::default(), &claims, &key)
 }
 
 /// Decode a JWT token.
@@ -255,12 +252,8 @@ pub fn decode_token(
     let mut validation = Validation::new(Algorithm::HS256);
     validation.set_required_spec_claims(&["exp", "sub"]);
 
-    decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_ref()),
-        &validation,
-    )
-    .map(|data| data.claims)
+    let key = DecodingKey::from_secret(secret.as_bytes())?;
+    decode::<Claims>(token, &key, &validation).map(|data| data.claims)
 }
 
 #[rocket::async_trait]

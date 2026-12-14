@@ -9,6 +9,7 @@ use jsonwebtoken::{
     EncodingKey,
     Header,
     encode,
+    errors::ErrorKind,
 };
 use rstest::rstest;
 use serde_json::json;
@@ -72,6 +73,16 @@ fn test_jwt_token_with_invalid_secret(
     assert!(result.is_err());
 }
 
+#[test]
+fn test_jwt_token_rejects_empty_secret() {
+    let error = create_token("test_user", "").expect_err("Should reject an empty signing secret");
+    assert!(matches!(error.kind(), ErrorKind::InvalidKeyFormat));
+
+    let token = create_token("test_user", "test_secret_key").expect("Should create token");
+    let error = decode_token(&token, "").expect_err("Should reject an empty verification secret");
+    assert!(matches!(error.kind(), ErrorKind::InvalidKeyFormat));
+}
+
 #[rstest]
 #[case(json!({ "sub": "test_user" }), "missing exp")]
 #[case(
@@ -91,12 +102,8 @@ fn test_jwt_token_rejects_invalid_required_claims(
     #[case] _description: &str,
 ) {
     let secret = "test_secret_key";
-    let token = encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret.as_ref()),
-    )
-    .expect("Should create token");
+    let key = EncodingKey::from_secret(secret.as_bytes()).expect("Should create test signing key");
+    let token = encode(&Header::default(), &claims, &key).expect("Should create token");
 
     let result = decode_token(&token, secret);
     assert!(result.is_err());
