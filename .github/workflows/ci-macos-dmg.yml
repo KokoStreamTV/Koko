@@ -36,28 +36,16 @@ env:
   CARGO_TERM_COLOR: always
   INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
   MACOSX_DEPLOYMENT_TARGET: "15.0"
+  RUST_TARGET: aarch64-apple-darwin
 
 jobs:
   build_dmg:
-    name: ${{ matrix.name }}
+    name: macOS-arm64
     permissions:
       contents: read
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     outputs:
-      notarytool_submission_id_arm64: ${{ steps.notarize_submit.outputs.submission_id_arm64 }}
-      notarytool_submission_id_x86_64: ${{ steps.notarize_submit.outputs.submission_id_x86_64 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            name: macOS-arm64
-            arch: arm64
-            target: aarch64-apple-darwin
-          - os: macos-15-intel
-            name: macOS-x86_64
-            arch: x86_64
-            target: x86_64-apple-darwin
+      notarytool_submission_id: ${{ steps.notarize_submit.outputs.submission_id }}
     steps:
       - name: Install Apple certificate
         if: inputs.publish_release == 'true'
@@ -72,7 +60,7 @@ jobs:
       - name: Download macOS build artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: build-macos-${{ matrix.target }}
+          name: build-macos-${{ env.RUST_TARGET }}
           path: .
 
       - name: Package DMG
@@ -86,9 +74,9 @@ jobs:
           fi
 
           bash packaging/macos/package-dmg.sh \
-            --target "${{ matrix.target }}" \
+            --target "${RUST_TARGET}" \
             --version "${INPUT_RELEASE_VERSION:-0.0.0}" \
-            --binary "target/${{ matrix.target }}/release/koko" \
+            --binary "target/${RUST_TARGET}/release/koko" \
             --output-dir artifacts \
             "${sign_args[@]}"
 
@@ -99,18 +87,16 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_NOTARYTOOL_PASSWORD: ${{ secrets.APPLE_NOTARYTOOL_PASSWORD }}
-          MATRIX_ARCH: ${{ matrix.arch }}
-          MATRIX_TARGET: ${{ matrix.target }}
         run: |
           if [[ -n "${APPLE_NOTARYTOOL_PASSWORD}" ]]; then
-            submission_id=$(xcrun notarytool submit "artifacts/koko-${MATRIX_TARGET}.dmg" \
+            submission_id=$(xcrun notarytool submit "artifacts/koko-${RUST_TARGET}.dmg" \
               --apple-id "${APPLE_ID}" \
               --team-id "${APPLE_TEAM_ID}" \
               --password "${APPLE_NOTARYTOOL_PASSWORD}" \
               --output-format json \
               | jq -r '.id')
             echo "Submission ID: ${submission_id}"
-            echo "submission_id_${MATRIX_ARCH}=${submission_id}" >> "${GITHUB_OUTPUT}"
+            echo "submission_id=${submission_id}" >> "${GITHUB_OUTPUT}"
           fi
 
       - name: Set artifact prefix
@@ -128,28 +114,16 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           if-no-files-found: error
-          name: ${{ steps.artifact_prefix.outputs.prefix }}-${{ matrix.name }}-dmg
+          name: ${{ steps.artifact_prefix.outputs.prefix }}-macOS-arm64-dmg
           path: artifacts/
 
   notarize_dmg:
-    name: Notarize ${{ matrix.name }}
+    name: Notarize macOS-arm64
     needs: build_dmg
     if: inputs.publish_release == 'true'
     permissions:
       contents: read
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            name: macOS-arm64
-            arch: arm64
-            target: aarch64-apple-darwin
-          - os: macos-15-intel
-            name: macOS-x86_64
-            arch: x86_64
-            target: x86_64-apple-darwin
+    runs-on: macos-15
     steps:
       - name: Install Apple certificate
         uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c  # v7.2.0
@@ -160,7 +134,7 @@ jobs:
       - name: Download DMG artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: unsigned-${{ matrix.name }}-dmg
+          name: unsigned-macOS-arm64-dmg
           path: artifacts
 
       - name: Wait for notarization and staple
@@ -168,10 +142,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_NOTARYTOOL_PASSWORD: ${{ secrets.APPLE_NOTARYTOOL_PASSWORD }}
-          MATRIX_TARGET: ${{ matrix.target }}
-          SUBMISSION_ID: ${{ matrix.arch == 'arm64'
-            && needs.build_dmg.outputs.notarytool_submission_id_arm64
-            || needs.build_dmg.outputs.notarytool_submission_id_x86_64 }}
+          SUBMISSION_ID: ${{ needs.build_dmg.outputs.notarytool_submission_id }}
         run: |
           if [[ -z "${SUBMISSION_ID}" ]]; then
             echo "No submission ID found; skipping notarization wait."
@@ -204,7 +175,7 @@ jobs:
 
           # Ticket retrieval can fail with EX_NOHOST (68) after notarization is accepted.
           for attempt in {1..5}; do
-            if xcrun stapler staple -v "artifacts/koko-${MATRIX_TARGET}.dmg"; then
+            if xcrun stapler staple -v "artifacts/koko-${RUST_TARGET}.dmg"; then
               break
             else
               stapler_exit_code=$?
@@ -223,5 +194,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           if-no-files-found: error
-          name: koko-${{ matrix.name }}-dmg
+          name: koko-macOS-arm64-dmg
           path: artifacts/
