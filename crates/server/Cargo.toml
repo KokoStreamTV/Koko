@@ -89,7 +89,7 @@ tvdb4 = "=0.1.0"
 unicode-normalization = "=0.1.26"
 utoipa = { version = "=6.0.0", features = ["rocket_extras"] }
 utoipa-swagger-ui = { version = "=10.0.2", default-features = false, features = ["vendored"] }
-webbrowser = { version = "=1.2.7", optional = true }
+webbrowser = { version = "=1.2.8", optional = true }
 # common = { path = "../common" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
