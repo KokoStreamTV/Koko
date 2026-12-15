@@ -8,6 +8,7 @@ use crate::{
     },
     web::routes::media::require_item_access,
 };
+use revolt_rocket_okapi::openapi;
 use rocket::{
     Request,
     delete,
@@ -22,13 +23,7 @@ use rocket::{
     },
     serde::json::Json,
 };
-use rocket_okapi::{
-    okapi::schemars::{
-        self,
-        JsonSchema,
-    },
-    openapi,
-};
+use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,

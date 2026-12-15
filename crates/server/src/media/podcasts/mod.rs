@@ -51,10 +51,7 @@ pub(crate) use storage::{
 
 use crate::db::DbConn;
 
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,

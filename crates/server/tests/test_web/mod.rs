@@ -3,7 +3,10 @@ mod routes;
 mod test_auth_routes;
 
 // lib imports
-use rocket::http::Status;
+use rocket::http::{
+    ContentType,
+    Status,
+};
 
 // local imports
 use koko::web;
@@ -84,30 +87,46 @@ async fn test_openapi_schema_document() {
 
 #[rocket::async_test]
 async fn test_swagger_ui_route() {
-    make_request(
-        None,
-        "get",
-        "/swagger-ui/",
-        None,
-        None,
-        Some(Status::SeeOther),
-        Some(false),
-    )
-    .await;
+    let client = create_test_client(Some("swagger_ui")).await;
+    let redirect = client.get("/swagger-ui/").dispatch().await;
+    assert_eq!(redirect.status(), Status::SeeOther);
+
+    let index = client.get("/swagger-ui/index.html").dispatch().await;
+    assert_eq!(index.status(), Status::Ok);
+    assert_eq!(index.content_type(), Some(ContentType::HTML));
+
+    let script = client
+        .get("/swagger-ui/swagger-ui-bundle.js")
+        .dispatch()
+        .await;
+    assert_eq!(script.status(), Status::Ok);
+    assert_eq!(script.content_type(), Some(ContentType::JavaScript));
+
+    let config = client
+        .get("/swagger-ui/swagger-ui-config.json")
+        .dispatch()
+        .await;
+    assert_eq!(config.status(), Status::Ok);
+    let config: serde_json::Value = config.into_json().await.unwrap();
+    assert_eq!(config["url"], "../openapi.json");
 }
 
 #[rocket::async_test]
 async fn test_rapidoc_route() {
-    make_request(
-        None,
-        "get",
-        "/rapidoc/",
-        None,
-        None,
-        Some(Status::SeeOther),
-        Some(false),
-    )
-    .await;
+    let client = create_test_client(Some("rapidoc")).await;
+    let redirect = client.get("/rapidoc/").dispatch().await;
+    assert_eq!(redirect.status(), Status::SeeOther);
+
+    let index = client.get("/rapidoc/index.html").dispatch().await;
+    assert_eq!(index.status(), Status::Ok);
+    assert_eq!(index.content_type(), Some(ContentType::HTML));
+    let html = index.into_string().await.unwrap();
+    assert!(html.contains("spec-url=\"../openapi.json\""));
+    assert!(html.contains("render-style=\"read\""));
+
+    let script = client.get("/rapidoc/rapidoc-min.js").dispatch().await;
+    assert_eq!(script.status(), Status::Ok);
+    assert_eq!(script.content_type(), Some(ContentType::JavaScript));
 }
 
 #[rocket::async_test]

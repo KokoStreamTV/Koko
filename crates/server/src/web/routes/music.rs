@@ -25,19 +25,14 @@ use diesel::{
     RunQueryDsl,
 };
 use once_cell::sync::Lazy;
+use revolt_rocket_okapi::openapi;
 use rocket::{
     get,
     http::Status,
     serde::json::Json,
     tokio::sync::Mutex,
 };
-use rocket_okapi::{
-    okapi::schemars::{
-        self,
-        JsonSchema,
-    },
-    openapi,
-};
+use schemars::JsonSchema;
 use serde::Serialize;
 use std::{
     collections::{

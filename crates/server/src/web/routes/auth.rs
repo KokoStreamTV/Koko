@@ -7,6 +7,7 @@ use diesel::{
     ExpressionMethods,
     SelectableHelper,
 };
+use revolt_rocket_okapi::openapi;
 use rocket::http::{
     Cookie,
     CookieJar,
@@ -21,11 +22,7 @@ use rocket::{
     get,
     post,
 };
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
-use rocket_okapi::openapi;
+use schemars::JsonSchema;
 use serde_json::json;
 
 // local imports

@@ -13,10 +13,7 @@ use crate::{
 };
 use diesel::QueryResult;
 use diesel::prelude::*;
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,

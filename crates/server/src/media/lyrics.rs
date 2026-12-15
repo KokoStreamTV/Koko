@@ -4,10 +4,7 @@ use diesel::{
     SqliteConnection,
     prelude::*,
 };
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::Serialize;
 
 /// Lyrics used by the player, including their provider attribution.

@@ -26,6 +26,10 @@ use jsonwebtoken::{
 };
 use once_cell::sync::Lazy;
 use rand::RngExt;
+use revolt_rocket_okapi::request::{
+    OpenApiFromRequest,
+    RequestHeaderInput,
+};
 use rocket::http::{
     Cookie,
     CookieJar,
@@ -37,10 +41,6 @@ use rocket::request::{
     self,
     FromRequest,
     Request,
-};
-use rocket_okapi::request::{
-    OpenApiFromRequest,
-    RequestHeaderInput,
 };
 use serde::{
     Deserialize,
@@ -160,9 +160,11 @@ impl<'r, const ROLE: u8> FromRequest<'r> for AuthGuard<ROLE> {
 }
 
 /// Helper function to create Bearer token security configuration for OpenAPI
-fn create_bearer_auth_security(scopes: Vec<String>) -> rocket_okapi::Result<RequestHeaderInput> {
-    use rocket_okapi::okapi::Map;
-    use rocket_okapi::okapi::openapi3::{
+fn create_bearer_auth_security(
+    scopes: Vec<String>
+) -> revolt_rocket_okapi::Result<RequestHeaderInput> {
+    use revolt_rocket_okapi::revolt_okapi::Map;
+    use revolt_rocket_okapi::revolt_okapi::openapi3::{
         SecurityRequirement,
         SecurityScheme,
         SecuritySchemeData,
@@ -189,10 +191,10 @@ fn create_bearer_auth_security(scopes: Vec<String>) -> rocket_okapi::Result<Requ
 
 impl<const ROLE: u8> OpenApiFromRequest<'_> for AuthGuard<ROLE> {
     fn from_request_input(
-        _gen: &mut rocket_okapi::gen::OpenApiGenerator,
+        _gen: &mut revolt_rocket_okapi::gen::OpenApiGenerator,
         _name: String,
         _required: bool,
-    ) -> rocket_okapi::Result<RequestHeaderInput> {
+    ) -> revolt_rocket_okapi::Result<RequestHeaderInput> {
         let role = Self::role();
         create_bearer_auth_security(role.scope())
     }

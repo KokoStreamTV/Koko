@@ -23,10 +23,7 @@ use diesel::{
     SelectableHelper,
     SqliteConnection,
 };
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,

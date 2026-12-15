@@ -20,6 +20,7 @@ use diesel::{
     RunQueryDsl,
     SelectableHelper,
 };
+use revolt_rocket_okapi::openapi;
 use rocket::fs::NamedFile;
 use rocket::get;
 use rocket::http::Status;
@@ -31,11 +32,7 @@ use rocket::serde::{
     json::Json,
 };
 use rocket::tokio::fs;
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
-use rocket_okapi::openapi;
+use schemars::JsonSchema;
 use sha2::{
     Digest,
     Sha256,

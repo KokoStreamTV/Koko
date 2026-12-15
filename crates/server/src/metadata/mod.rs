@@ -31,10 +31,7 @@ use diesel::{
 };
 use once_cell::sync::Lazy;
 use regex::Regex;
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,

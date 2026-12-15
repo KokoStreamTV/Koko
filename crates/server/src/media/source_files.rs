@@ -16,10 +16,7 @@ use diesel::{
     SqliteConnection,
     prelude::*,
 };
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::Serialize;
 
 /// One physical file belonging to an item or any of its descendants.
