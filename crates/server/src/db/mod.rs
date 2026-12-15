@@ -322,13 +322,3 @@ impl Fairing for ReleaseDatabase {
         }
     }
 }
-
-impl revolt_rocket_okapi::request::OpenApiFromRequest<'_> for DbConn {
-    fn from_request_input(
-        _gen: &mut revolt_rocket_okapi::gen::OpenApiGenerator,
-        _name: String,
-        _required: bool,
-    ) -> revolt_rocket_okapi::Result<revolt_rocket_okapi::request::RequestHeaderInput> {
-        Ok(revolt_rocket_okapi::request::RequestHeaderInput::None)
-    }
-}

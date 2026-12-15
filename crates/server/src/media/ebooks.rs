@@ -4,7 +4,6 @@ use super::{
     ExpressionMethods,
     HashMap,
     HashSet,
-    JsonSchema,
     MediaItemSummary,
     OptionalExtension,
     Path,
@@ -13,6 +12,7 @@ use super::{
     RunQueryDsl,
     Serialize,
     SqliteConnection,
+    ToSchema,
     load_backing_media_file,
     load_media_item_hierarchy,
     load_media_item_row,
@@ -35,7 +35,7 @@ use tokio::sync::Mutex;
 mod tests;
 
 /// Account-specific reading state used by item actions without exposing bookmarks.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct ReadingStatus {
     /// Last saved fraction through this file.
     pub fraction: f64,
@@ -148,14 +148,14 @@ fn file_revision(
 }
 
 /// A portable reading bookmark, using a CFI for reflowable books or a page index.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, ToSchema)]
 pub(crate) struct Bookmark {
     pub title: String,
     pub locator: String,
 }
 
 /// A normalized PDF selection rectangle, independent of display scale.
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
 pub(crate) struct AnnotationRect {
     pub x: f64,
     pub y: f64,
@@ -164,7 +164,7 @@ pub(crate) struct AnnotationRect {
 }
 
 /// An account-private text highlight or note anchored to this file revision.
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
 pub(crate) struct ReadingAnnotation {
     pub id: String,
     pub locator: String,
@@ -204,7 +204,7 @@ impl ReadingAnnotation {
 }
 
 /// Reading state is separate from audio/video playback, and isolated per account.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, ToSchema)]
 pub(crate) struct ReadingProgress {
     pub revision: String,
     pub locator: String,
@@ -246,7 +246,7 @@ impl ReadingProgress {
 }
 
 /// Format information and the current account's saved position.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, ToSchema)]
 pub(crate) struct ReaderDocument {
     pub item_id: i32,
     pub title: String,

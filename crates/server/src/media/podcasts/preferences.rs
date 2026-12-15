@@ -13,15 +13,15 @@ use crate::{
 };
 use diesel::QueryResult;
 use diesel::prelude::*;
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
 };
 use std::collections::HashMap;
+use utoipa::ToSchema;
 
 /// Chronological order for one account's podcast subscription.
-#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaybackOrder {
     /// Play from the oldest publication toward newer episodes.
@@ -282,7 +282,7 @@ pub(crate) fn continuation(
 }
 
 /// Personal podcast presentation settings, independent of subscriptions and server storage.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(default)]
 pub struct PodcastUserSettings {
     /// Include podcasts on the combined Home page for this account.

@@ -690,7 +690,7 @@ pub(super) fn reconcile_year_seasons(conn: &mut SqliteConnection) -> Result<()> 
 }
 
 /// One bounded season page, always displayed newest first independently of queue order.
-#[derive(serde::Serialize, schemars::JsonSchema)]
+#[derive(serde::Serialize, utoipa::ToSchema)]
 pub struct PodcastEpisodePage {
     /// Episode summaries with this account's listening state applied by the route.
     pub items: Vec<MediaItemSummary>,

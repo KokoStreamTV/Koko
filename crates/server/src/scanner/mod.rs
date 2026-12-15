@@ -13,8 +13,8 @@ use std::path::{
     PathBuf,
 };
 
-use schemars::JsonSchema;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::config::{
     MediaLibraryKind,
@@ -25,7 +25,7 @@ use crate::config::{
 pub(crate) use directory::fallback_title_from_relative_path;
 
 /// Scan status for a configured media library.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum LibraryScanStatus {
     /// The library exists in configuration but has not been scanned yet.
@@ -43,7 +43,7 @@ pub enum LibraryScanStatus {
 }
 
 /// Summary of one configured media library scan.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct LibraryScanSummary {
     /// Human-friendly library name.
     pub name: String,

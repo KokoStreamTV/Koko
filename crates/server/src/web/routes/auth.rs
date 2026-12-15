@@ -7,7 +7,6 @@ use diesel::{
     ExpressionMethods,
     SelectableHelper,
 };
-use revolt_rocket_okapi::openapi;
 use rocket::http::{
     Cookie,
     CookieJar,
@@ -22,8 +21,8 @@ use rocket::{
     get,
     post,
 };
-use schemars::JsonSchema;
 use serde_json::json;
+use utoipa::ToSchema;
 
 // local imports
 use crate::auth::{
@@ -33,18 +32,26 @@ use crate::auth::{
 use crate::db::DbConn;
 use crate::db::models::User;
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct LoginForm {
     username: String,
     password: String,
 }
 
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, ToSchema)]
 pub struct TokenResponse {
     token: String,
 }
 
-#[openapi(tag = "Auth")]
+#[utoipa::path(
+    operation_id = "auth_login",
+    tag = "Auth",
+    request_body = LoginForm,
+    responses(
+        (status = 200, description = "Success", body = TokenResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/login", format = "json", data = "<login_form>")]
 pub async fn login(
     db: DbConn,
@@ -93,7 +100,13 @@ pub async fn login(
     Ok(Json(TokenResponse { token }))
 }
 
-#[openapi(tag = "Auth")]
+#[utoipa::path(
+    operation_id = "auth_logout",
+    tag = "Auth",
+    responses(
+        (status = 200, description = "Success", body = String),
+    )
+)]
 #[get("/logout")]
 pub fn logout(cookies: &CookieJar<'_>) -> &'static str {
     cookies.remove(
@@ -105,19 +118,48 @@ pub fn logout(cookies: &CookieJar<'_>) -> &'static str {
     "Logout Page"
 }
 
-#[openapi(tag = "Test Auth")]
+#[utoipa::path(
+    operation_id = "auth_jwt_test",
+    tag = "Test Auth",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = String),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/jwt_test")]
 pub fn jwt_test(_user: UserGuard) -> &'static str {
     "Protected Page"
 }
 
-#[openapi(tag = "Test Auth")]
+#[utoipa::path(
+    operation_id = "auth_admin_test",
+    tag = "Test Auth",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = String),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/admin_test")]
 pub fn admin_test(_admin: AdminGuard) -> &'static str {
     "Admin only content"
 }
 
-#[openapi(tag = "Test Auth")]
+#[utoipa::path(
+    operation_id = "auth_user_info",
+    tag = "Test Auth",
+    security(("BearerAuth" = [])),
+    responses(
+        (
+            status = 200,
+            description = "Success",
+            body = serde_json::Value,
+            content_type = "application/json"
+        ),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/user_info")]
 pub fn user_info(user: UserGuard) -> Json<serde_json::Value> {
     let claims = user.claims();

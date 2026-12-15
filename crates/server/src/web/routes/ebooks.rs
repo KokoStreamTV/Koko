@@ -15,7 +15,6 @@ use crate::{
         ReadingProgress,
     },
 };
-use revolt_rocket_okapi::openapi;
 use rocket::{
     Request,
     get,
@@ -70,7 +69,15 @@ async fn source(
 }
 
 /// Return the book's available rendering format and this user's saved reading position.
-#[openapi(tag = "Books")]
+#[utoipa::path(
+    operation_id = "ebooks_document",
+    tag = "Books",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = ReaderDocument),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/reader")]
 pub async fn document(
     user: UserGuard,
@@ -114,7 +121,16 @@ pub async fn content(
 }
 
 /// Save this account's position and bookmarks without changing listening history.
-#[openapi(tag = "Books")]
+#[utoipa::path(
+    operation_id = "ebooks_progress",
+    tag = "Books",
+    security(("BearerAuth" = [])),
+    request_body = ReadingProgress,
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[put(
     "/api/v1/items/<item_id>/reader/progress",
     format = "json",

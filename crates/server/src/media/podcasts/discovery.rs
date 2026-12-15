@@ -2,7 +2,6 @@
 //! database.
 use super::http;
 use once_cell::sync::Lazy;
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
@@ -16,9 +15,10 @@ use std::{
     },
 };
 use tokio::sync::Mutex;
+use utoipa::ToSchema;
 
 /// A discovery result with a public RSS feed, publisher artwork, and directory attribution.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct DirectoryPodcast {
     /// Apple directory identifier.
     pub id: String,

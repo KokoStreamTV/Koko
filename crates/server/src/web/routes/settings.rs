@@ -20,18 +20,17 @@ use chrono::{
 };
 use once_cell::sync::Lazy;
 use regex::Regex;
-use revolt_rocket_okapi::openapi;
 use rocket::delete;
 use rocket::get;
 use rocket::http::Status;
 use rocket::post;
 use rocket::put;
 use rocket::serde::json::Json;
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
 };
+use utoipa::ToSchema;
 
 // local imports
 use crate::auth::AdminGuard;
@@ -70,7 +69,7 @@ static STRUCTURED_LOG_LINE_REGEX: Lazy<Regex> = Lazy::new(|| {
 });
 
 /// Settings response payload.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct SettingsResponse {
     /// Current settings snapshot.
     pub settings: Settings,
@@ -79,14 +78,14 @@ pub struct SettingsResponse {
 }
 
 /// Metadata cache clear response.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct MetadataCacheClearResponse {
     /// Number of cache files removed.
     pub removed_files: usize,
 }
 
 /// Scheduled task manual run response.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct ScheduledTaskRunResponse {
     /// Scheduled task identifier.
     pub task_id: String,
@@ -97,14 +96,14 @@ pub struct ScheduledTaskRunResponse {
 }
 
 /// Add-library request payload.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AddLibraryRequest {
     /// New library configuration.
     pub library: MediaLibrarySettings,
 }
 
 /// One structured log entry parsed from the application log file.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct LogEntry {
     /// Original timestamp string from the log file.
     pub timestamp: String,
@@ -121,7 +120,7 @@ pub struct LogEntry {
 }
 
 /// Structured log response for the settings page.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct LogEntriesResponse {
     /// Path to the active application log file.
     pub log_path: String,
@@ -327,7 +326,15 @@ fn read_filtered_log_entries(
 }
 
 /// Return the current server settings snapshot.
-#[openapi(tag = "Settings")]
+#[utoipa::path(
+    operation_id = "settings_get_settings",
+    tag = "Settings",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = SettingsResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/settings")]
 pub async fn get_settings(
     _admin: AdminGuard,
@@ -345,7 +352,15 @@ pub async fn get_settings(
 }
 
 /// Clear cached provider metadata responses.
-#[openapi(tag = "Settings")]
+#[utoipa::path(
+    operation_id = "settings_clear_metadata_cache",
+    tag = "Settings",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = MetadataCacheClearResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/settings/metadata-cache/clear")]
 pub fn clear_metadata_cache(
     _admin: AdminGuard
@@ -360,7 +375,15 @@ pub fn clear_metadata_cache(
 }
 
 /// Start one scheduled task immediately.
-#[openapi(tag = "Settings")]
+#[utoipa::path(
+    operation_id = "settings_run_scheduled_task",
+    tag = "Settings",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = ScheduledTaskRunResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/scheduled-tasks/<task_id>/run")]
 pub fn run_scheduled_task(
     _admin: AdminGuard,
@@ -391,7 +414,15 @@ pub fn run_scheduled_task(
 }
 
 /// Return structured application logs for the settings page.
-#[openapi(tag = "Settings")]
+#[utoipa::path(
+    operation_id = "settings_get_logs",
+    tag = "Settings",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = LogEntriesResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/settings/logs?<level>&<module>&<search>&<since>&<until>&<limit>")]
 pub fn get_logs(
     _admin: AdminGuard,
@@ -416,7 +447,16 @@ pub fn get_logs(
 }
 
 /// Replace the full settings snapshot and persist it to disk.
-#[openapi(tag = "Settings")]
+#[utoipa::path(
+    operation_id = "settings_update_settings",
+    tag = "Settings",
+    security(("BearerAuth" = ["admin"])),
+    request_body = Settings,
+    responses(
+        (status = 200, description = "Success", body = SettingsResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[put("/api/v1/settings", format = "json", data = "<settings>")]
 pub async fn update_settings(
     _admin: AdminGuard,
@@ -473,7 +513,16 @@ pub async fn update_settings(
 }
 
 /// Append a new library to the persisted media-library settings.
-#[openapi(tag = "Settings")]
+#[utoipa::path(
+    operation_id = "settings_add_library",
+    tag = "Settings",
+    security(("BearerAuth" = ["admin"])),
+    request_body = AddLibraryRequest,
+    responses(
+        (status = 200, description = "Success", body = SettingsResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/settings/libraries", format = "json", data = "<request>")]
 pub async fn add_library(
     _admin: AdminGuard,
@@ -507,7 +556,15 @@ pub async fn add_library(
 }
 
 /// Remove one configured library from the database and return the merged settings snapshot.
-#[openapi(tag = "Settings")]
+#[utoipa::path(
+    operation_id = "settings_remove_library",
+    tag = "Settings",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = SettingsResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[delete("/api/v1/settings/libraries/<library_index>")]
 pub async fn remove_library(
     _admin: AdminGuard,

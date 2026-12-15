@@ -4,11 +4,11 @@ use diesel::{
     SqliteConnection,
     prelude::*,
 };
-use schemars::JsonSchema;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 /// Lyrics used by the player, including their provider attribution.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct MusicLyrics {
     /// Untimed lyric text when available.
     pub plain_lyrics: Option<String>,

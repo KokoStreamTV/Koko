@@ -26,10 +26,6 @@ use jsonwebtoken::{
 };
 use once_cell::sync::Lazy;
 use rand::RngExt;
-use revolt_rocket_okapi::request::{
-    OpenApiFromRequest,
-    RequestHeaderInput,
-};
 use rocket::http::{
     Cookie,
     CookieJar,
@@ -57,16 +53,6 @@ pub enum Role {
     User,
     /// Administrator role
     Admin,
-}
-
-impl Role {
-    /// Get the scope string for OpenAPI documentation
-    fn scope(&self) -> Vec<String> {
-        match self {
-            Role::User => vec![],
-            Role::Admin => vec!["admin".to_owned()],
-        }
-    }
 }
 
 /// Generic authorization guard that can handle different roles
@@ -156,47 +142,6 @@ impl<'r, const ROLE: u8> FromRequest<'r> for AuthGuard<ROLE> {
         } else {
             Outcome::Error((Status::Forbidden, ()))
         }
-    }
-}
-
-/// Helper function to create Bearer token security configuration for OpenAPI
-fn create_bearer_auth_security(
-    scopes: Vec<String>
-) -> revolt_rocket_okapi::Result<RequestHeaderInput> {
-    use revolt_rocket_okapi::revolt_okapi::Map;
-    use revolt_rocket_okapi::revolt_okapi::openapi3::{
-        SecurityRequirement,
-        SecurityScheme,
-        SecuritySchemeData,
-    };
-
-    let security_scheme = SecurityScheme {
-        data: SecuritySchemeData::Http {
-            scheme: "bearer".to_string(),
-            bearer_format: Some("JWT".to_string()),
-        },
-        description: Some("JWT Bearer token authentication".to_string()),
-        extensions: Map::new(),
-    };
-
-    let mut security_req = SecurityRequirement::new();
-    security_req.insert("BearerAuth".to_owned(), scopes);
-
-    Ok(RequestHeaderInput::Security(
-        "BearerAuth".to_owned(),
-        security_scheme,
-        security_req,
-    ))
-}
-
-impl<const ROLE: u8> OpenApiFromRequest<'_> for AuthGuard<ROLE> {
-    fn from_request_input(
-        _gen: &mut revolt_rocket_okapi::gen::OpenApiGenerator,
-        _name: String,
-        _required: bool,
-    ) -> revolt_rocket_okapi::Result<RequestHeaderInput> {
-        let role = Self::role();
-        create_bearer_auth_security(role.scope())
     }
 }
 

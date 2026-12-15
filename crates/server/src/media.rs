@@ -46,12 +46,12 @@ use diesel::{
     SqliteConnection,
     sql_types,
 };
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
 };
 use serde_json::Value;
+use utoipa::ToSchema;
 
 // local imports
 use crate::config::{
@@ -140,7 +140,7 @@ struct SummaryMetadataLink {
 }
 
 /// Details about a discovered executable used for media processing.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct BinaryCapability {
     /// Configured command or path.
     pub configured_path: String,
@@ -153,7 +153,7 @@ pub struct BinaryCapability {
 }
 
 /// Current FFmpeg tooling availability.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct TranscodingCapability {
     /// FFmpeg executable capability.
     pub ffmpeg: BinaryCapability,
@@ -162,7 +162,7 @@ pub struct TranscodingCapability {
 }
 
 /// Persisted media library summary with a stable database identity.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct PersistedLibrarySummary {
     /// Whether this library is excluded from the combined Home feed.
     pub exclude_from_home: bool,
@@ -229,7 +229,7 @@ struct LibraryMetadataRefreshCounts {
 }
 
 /// Persisted media file summary for a library.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct PersistedMediaFileSummary {
     /// Stable database identifier for the file row.
     pub id: i32,
@@ -264,7 +264,7 @@ pub struct PersistedMediaFileSummary {
 }
 
 /// Summary of a browser-visible media item.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct MediaItemSummary {
     /// Current account's independent reading state, when a book has been opened.
     pub reading_progress: Option<ebooks::ReadingStatus>,
@@ -349,7 +349,7 @@ pub struct MediaItemSummary {
 }
 
 /// Playable child selected for container-level playback actions.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MediaPlaybackTarget {
     /// Playable episode or track item identifier.
     pub item_id: i32,
@@ -368,7 +368,7 @@ pub struct MediaPlaybackTarget {
 }
 
 /// Detailed browser-facing media item response.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct MediaItemDetail {
     /// Current account's independent reading state, when a book has been opened.
     pub reading_progress: Option<ebooks::ReadingStatus>,
@@ -538,7 +538,7 @@ pub struct ShowMetadataDescendantItems {
 }
 
 /// External media extra exposed on item details.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MediaItemExtra {
     /// Koko extra type such as `trailer`, `clip`, or `theme_song`.
     pub extra_type: String,
@@ -565,7 +565,7 @@ impl From<LinkedMetadataExtra> for MediaItemExtra {
 }
 
 /// Result of removing missing items from the active catalog.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MissingItemsCleanupSummary {
     /// Library scoped by the cleanup request, when applicable.
     pub library_id: Option<i32>,
@@ -578,7 +578,7 @@ pub struct MissingItemsCleanupSummary {
 }
 
 /// One audio stream discovered inside a media file.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MediaAudioTrack {
     /// Zero-based audio stream index among audio streams, suitable for `0:a:<index>`.
     pub index: usize,
@@ -593,7 +593,7 @@ pub struct MediaAudioTrack {
 }
 
 /// Subtitle track discovered for one media item.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MediaSubtitleTrack {
     /// Stable index used to request the subtitle asset.
     pub index: usize,
@@ -606,7 +606,7 @@ pub struct MediaSubtitleTrack {
 }
 
 /// One media shelf on the browser home screen.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct MediaShelf {
     /// Stable shelf identifier.
     pub id: String,
@@ -617,7 +617,7 @@ pub struct MediaShelf {
 }
 
 /// Browser-facing home response.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct MediaHome {
     /// Library filter currently applied.
     pub library_id: Option<i32>,
@@ -630,7 +630,7 @@ pub struct MediaHome {
 }
 
 /// Codec/container/format capabilities that a client declares to the server.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct ClientProfile {
     /// Unique client type identifier (e.g. "web", "android", "desktop-win").
     pub client_type: String,
@@ -660,7 +660,7 @@ pub struct ClientProfile {
 }
 
 /// Direct-play versus transcode decision for one media item.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct PlaybackDecision {
     /// Stable database identifier for the item.
     pub item_id: i32,
@@ -693,7 +693,7 @@ pub struct PlaybackDecision {
 }
 
 /// Server-managed playback session tracking one active transcode or direct-play stream.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct PlaybackSession {
     /// The unique identifier for this session.
     pub session_id: String,

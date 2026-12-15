@@ -7,8 +7,9 @@ use rocket::{
 };
 use serde::Serialize;
 
-#[derive(Serialize)]
-struct ApiError {
+/// An error returned by the API.
+#[derive(Serialize, utoipa::ToResponse)]
+pub(super) struct ApiError {
     status: u16,
     message: String,
 }

@@ -25,14 +25,12 @@ use diesel::{
     RunQueryDsl,
 };
 use once_cell::sync::Lazy;
-use revolt_rocket_okapi::openapi;
 use rocket::{
     get,
     http::Status,
     serde::json::Json,
     tokio::sync::Mutex,
 };
-use schemars::JsonSchema;
 use serde::Serialize;
 use std::{
     collections::{
@@ -44,6 +42,7 @@ use std::{
         Weak,
     },
 };
+use utoipa::ToSchema;
 
 #[cfg(test)]
 use std::time::{
@@ -58,7 +57,15 @@ static LYRIC_LOOKUPS: Lazy<Mutex<HashMap<i32, Weak<Mutex<()>>>>> =
 pub(super) use crate::metadata::TEST_LYRICS_URL;
 
 /// Read saved lyrics without contacting a provider or modifying lookup outcomes.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "music_lyrics",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = MusicLyrics),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<id>/lyrics")]
 pub async fn lyrics(
     user: UserGuard,
@@ -180,7 +187,7 @@ pub(super) async fn refresh_metadata_lyrics(
 }
 
 /// A radio mix contains only authorized songs already available on the server.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, ToSchema)]
 pub struct MusicRadio {
     /// Available local songs in suggested playing order.
     pub items: Vec<MediaItemSummary>,
@@ -245,7 +252,15 @@ fn artist_id(
 }
 
 /// Start a radio mix from a song, album, or artist using ListenBrainz similarities.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "music_radio",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = MusicRadio),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<id>/radio")]
 pub async fn radio(
     user: UserGuard,

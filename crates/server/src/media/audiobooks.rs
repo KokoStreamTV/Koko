@@ -21,7 +21,6 @@ use diesel::{
     QueryResult,
     prelude::*,
 };
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
@@ -37,9 +36,10 @@ use std::{
         PathBuf,
     },
 };
+use utoipa::ToSchema;
 
 /// One specific narration of a written work, never inferred from its title alone.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub struct AudiobookRecording {
     /// Provider that identifies this recording.
     pub provider_id: MetadataProviderId,
@@ -65,7 +65,7 @@ pub struct AudiobookRecording {
 }
 
 /// Another local recording of the same work, with its own files and listening progress.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct AudiobookVersion {
     /// Local audiobook item identifier.
     pub item_id: i32,
@@ -76,7 +76,7 @@ pub struct AudiobookVersion {
 }
 
 /// A chapter within one audio file, using the original recording's timeline.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub struct AudiobookChapter {
     /// Human-readable chapter title.
     pub title: String,
@@ -87,7 +87,7 @@ pub struct AudiobookChapter {
 }
 
 /// Local recording metadata, kept separate from music and ebook editions.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 #[serde(default)]
 pub struct AudiobookMetadata {
     /// Optional local version folder label, independent of a confirmed provider narration.

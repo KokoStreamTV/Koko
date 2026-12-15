@@ -2,20 +2,19 @@
 
 use crate::auth::UserGuard;
 use once_cell::sync::Lazy;
-use revolt_rocket_okapi::openapi;
 use rocket::{
     get,
     serde::json::Json,
 };
-use schemars::JsonSchema;
 use serde::Serialize;
 use unicode_normalization::{
     UnicodeNormalization,
     char::is_combining_mark,
 };
+use utoipa::ToSchema;
 
 /// A country or territory from ISO 3166-1, shared by all clients.
-#[derive(Clone, Serialize, JsonSchema)]
+#[derive(Clone, Serialize, ToSchema)]
 pub struct Country {
     /// Lowercase ISO 3166-1 alpha-2 code, suitable for podcast directory requests.
     pub code: String,
@@ -46,7 +45,15 @@ static COUNTRIES: Lazy<Vec<Country>> = Lazy::new(|| {
 /// List all ISO countries and territories in English alphabetical order.
 ///
 /// This bundled list works offline and is independent of any provider's country availability.
-#[openapi(tag = "Reference data")]
+#[utoipa::path(
+    operation_id = "countries_get_countries",
+    tag = "Reference data",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<Country>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/countries")]
 pub fn get_countries(_user: UserGuard) -> Json<Vec<Country>> {
     Json(COUNTRIES.clone())
