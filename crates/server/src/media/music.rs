@@ -14,7 +14,6 @@ use super::{
     Serialize,
     Value,
     fallback_title_from_relative_path,
-    schemars,
     sql_types,
 };
 pub(super) use playback::album_playback_targets;

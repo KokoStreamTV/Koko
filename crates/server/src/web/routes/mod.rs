@@ -15,8 +15,8 @@ pub mod settings;
 pub mod user;
 
 // lib imports
+use revolt_rocket_okapi::openapi_get_routes;
 use rocket::routes;
-use rocket_okapi::openapi_get_routes; // this is a replacement for the rocket::routes macro
 
 pub fn api_routes() -> Vec<rocket::Route> {
     openapi_get_routes![

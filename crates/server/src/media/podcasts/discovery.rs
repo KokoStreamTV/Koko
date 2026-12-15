@@ -2,10 +2,7 @@
 //! database.
 use super::http;
 use once_cell::sync::Lazy;
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,

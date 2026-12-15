@@ -6,16 +6,14 @@ pub(crate) mod routes;
 
 // lib imports
 use diesel::Connection;
-use rocket::config::Config;
-use rocket::config::TlsConfig;
-use rocket::fairing::AdHoc;
-use rocket::figment::Figment;
-use rocket_okapi::settings::UrlObject;
-use rocket_okapi::{
+use revolt_rocket_okapi::settings::UrlObject;
+use revolt_rocket_okapi::{
     rapidoc::{
         GeneralConfig,
         HideShowConfig,
+        LayoutConfig,
         RapiDocConfig,
+        RenderStyle,
         make_rapidoc,
     },
     swagger_ui::{
@@ -23,6 +21,10 @@ use rocket_okapi::{
         make_swagger_ui,
     },
 };
+use rocket::config::Config;
+use rocket::config::TlsConfig;
+use rocket::fairing::AdHoc;
+use rocket::figment::Figment;
 
 // local imports
 use crate::certs;
@@ -187,6 +189,10 @@ pub fn rocket_with_db_path(custom_db_path: Option<String>) -> rocket::Rocket<roc
                         "General",
                         "../openapi.json",
                     )],
+                    ..Default::default()
+                },
+                layout: LayoutConfig {
+                    render_style: RenderStyle::Read,
                     ..Default::default()
                 },
                 hide_show: HideShowConfig {

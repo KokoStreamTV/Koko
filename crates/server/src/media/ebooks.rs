@@ -17,7 +17,6 @@ use super::{
     load_media_item_hierarchy,
     load_media_item_row,
     resolve_media_item_source_path,
-    schemars,
 };
 use crate::db::schema::reading_progress as progress;
 use diesel::QueryResult;

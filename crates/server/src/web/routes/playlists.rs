@@ -7,6 +7,7 @@ use crate::{
         MusicPlaylistDetail,
     },
 };
+use revolt_rocket_okapi::openapi;
 use rocket::{
     delete,
     get,
@@ -15,13 +16,7 @@ use rocket::{
     put,
     serde::json::Json,
 };
-use rocket_okapi::{
-    okapi::schemars::{
-        self,
-        JsonSchema,
-    },
-    openapi,
-};
+use schemars::JsonSchema;
 use serde::Deserialize;
 
 fn owner(user: &UserGuard) -> Result<i32, Status> {

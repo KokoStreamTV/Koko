@@ -13,10 +13,7 @@ use std::path::{
     PathBuf,
 };
 
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::config::{

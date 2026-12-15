@@ -23,7 +23,6 @@ use crate::{
     utils::current_timestamp,
 };
 use diesel::prelude::*;
-use rocket_okapi::okapi::schemars;
 use std::collections::{
     HashMap,
     HashSet,
@@ -691,7 +690,7 @@ pub(super) fn reconcile_year_seasons(conn: &mut SqliteConnection) -> Result<()> 
 }
 
 /// One bounded season page, always displayed newest first independently of queue order.
-#[derive(serde::Serialize, rocket_okapi::okapi::schemars::JsonSchema)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 pub struct PodcastEpisodePage {
     /// Episode summaries with this account's listening state applied by the route.
     pub items: Vec<MediaItemSummary>,

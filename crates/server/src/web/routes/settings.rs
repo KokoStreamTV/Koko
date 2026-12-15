@@ -20,17 +20,14 @@ use chrono::{
 };
 use once_cell::sync::Lazy;
 use regex::Regex;
+use revolt_rocket_okapi::openapi;
 use rocket::delete;
 use rocket::get;
 use rocket::http::Status;
 use rocket::post;
 use rocket::put;
 use rocket::serde::json::Json;
-use rocket_okapi::okapi::schemars::{
-    self,
-    JsonSchema,
-};
-use rocket_okapi::openapi;
+use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,

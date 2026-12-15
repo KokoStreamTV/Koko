@@ -2,17 +2,12 @@
 
 use crate::auth::UserGuard;
 use once_cell::sync::Lazy;
+use revolt_rocket_okapi::openapi;
 use rocket::{
     get,
     serde::json::Json,
 };
-use rocket_okapi::{
-    okapi::schemars::{
-        self,
-        JsonSchema,
-    },
-    openapi,
-};
+use schemars::JsonSchema;
 use serde::Serialize;
 use unicode_normalization::{
     UnicodeNormalization,

@@ -15,6 +15,7 @@ use crate::{
         ReadingProgress,
     },
 };
+use revolt_rocket_okapi::openapi;
 use rocket::{
     Request,
     get,
@@ -30,7 +31,6 @@ use rocket::{
     },
     serde::json::Json,
 };
-use rocket_okapi::openapi;
 
 /// Raw documents are downloads, so opening an HTML book URL cannot execute with Koko's origin.
 pub struct ReaderContent(RangedFile);
