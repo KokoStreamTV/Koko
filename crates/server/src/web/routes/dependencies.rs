@@ -2,18 +2,17 @@
 
 // lib imports
 use cargo_metadata::Package;
-use revolt_rocket_okapi::openapi;
 use rocket::get;
 use rocket::http::Status;
 use rocket::serde::json::Json;
-use schemars::JsonSchema;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 // local imports
 use crate::dependencies;
 
-// Create your own response type that derives Serialize and JsonSchema.
-#[derive(Debug, Serialize, JsonSchema)]
+// Create your own response type that derives Serialize and ToSchema.
+#[derive(Debug, Serialize, ToSchema)]
 pub struct PackageResponse {
     pub name: String,
     pub version: String,
@@ -31,7 +30,14 @@ impl From<Package> for PackageResponse {
     }
 }
 
-#[openapi(tag = "Dependencies")]
+#[utoipa::path(
+    operation_id = "dependencies_get_dependencies",
+    tag = "Dependencies",
+    responses(
+        (status = 200, description = "Success", body = Vec<PackageResponse>),
+        (status = "default", description = "Dependency information is unavailable")
+    )
+)]
 #[get("/dependencies")]
 pub fn get_dependencies() -> Result<Json<Vec<PackageResponse>>, Status> {
     let deps = dependencies::get_dependencies().map_err(|e| {

@@ -7,7 +7,6 @@ use crate::{
         MusicPlaylistDetail,
     },
 };
-use revolt_rocket_okapi::openapi;
 use rocket::{
     delete,
     get,
@@ -16,8 +15,8 @@ use rocket::{
     put,
     serde::json::Json,
 };
-use schemars::JsonSchema;
 use serde::Deserialize;
+use utoipa::ToSchema;
 
 fn owner(user: &UserGuard) -> Result<i32, Status> {
     user.claims().sub.parse().map_err(|_| Status::Unauthorized)
@@ -32,7 +31,7 @@ fn status(error: diesel::result::Error) -> Status {
 }
 
 /// Payload for saving the playing queue as a new playlist.
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct SavePlaylist {
     /// Playlist name, between one and 200 characters.
     pub name: String,
@@ -47,7 +46,15 @@ pub struct SavePlaylist {
 }
 
 /// Return the current user's saved playlists.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "playlists_list",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MusicPlaylistDetail>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/playlists?<library_id>")]
 pub async fn list(
     user: UserGuard,
@@ -62,7 +69,15 @@ pub async fn list(
 }
 
 /// Read one owned playlist.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "playlists_get",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = MusicPlaylistDetail),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/playlists/<id>")]
 pub async fn get(
     user: UserGuard,
@@ -77,7 +92,16 @@ pub async fn get(
 }
 
 /// Save a playing queue as a private playlist.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "playlists_create",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    request_body = SavePlaylist,
+    responses(
+        (status = 200, description = "Success", body = MusicPlaylistDetail),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/playlists", data = "<body>")]
 pub async fn create(
     user: UserGuard,
@@ -107,7 +131,15 @@ pub async fn create(
 }
 
 /// Remove one of the current user's saved playlists.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "playlists_delete",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[delete("/api/v1/playlists/<id>")]
 pub async fn delete(
     user: UserGuard,
@@ -122,7 +154,16 @@ pub async fn delete(
 }
 
 /// Save actual queue order, resume position, and playback preferences.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "playlists_update_queue",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    request_body = playlists::QueueState,
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[put("/api/v1/playlists/<id>/queue", data = "<body>")]
 pub async fn update_queue(
     user: UserGuard,
@@ -148,7 +189,16 @@ pub async fn update_queue(
 }
 
 /// Convert a temporary radio into a saved playlist without making a second queue.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "playlists_save_radio",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    request_body = SavePlaylistName,
+    responses(
+        (status = 200, description = "Success", body = MusicPlaylistDetail),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[put("/api/v1/playlists/<id>/name", data = "<body>")]
 pub async fn save_radio(
     user: UserGuard,
@@ -168,7 +218,7 @@ pub async fn save_radio(
 }
 
 /// A name for an existing queue.
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct SavePlaylistName {
     /// Nonempty playlist name of at most 200 characters.
     pub name: String,

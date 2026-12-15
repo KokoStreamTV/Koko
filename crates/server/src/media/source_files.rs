@@ -16,11 +16,11 @@ use diesel::{
     SqliteConnection,
     prelude::*,
 };
-use schemars::JsonSchema;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 /// One physical file belonging to an item or any of its descendants.
-#[derive(Debug, Serialize, JsonSchema, diesel::Queryable)]
+#[derive(Debug, Serialize, ToSchema, diesel::Queryable)]
 pub struct MediaItemSourceFile {
     /// Stable library file membership identifier.
     pub id: i32,
@@ -59,7 +59,7 @@ pub struct MediaItemSourceFile {
 }
 
 /// Paginated source files and totals for a catalog subtree.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct MediaItemSources {
     /// Requested catalog item.
     pub item_id: i32,

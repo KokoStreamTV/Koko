@@ -13,7 +13,6 @@ use std::sync::atomic::{
 };
 
 use once_cell::sync::Lazy;
-use revolt_rocket_okapi::openapi;
 use rocket::delete;
 use rocket::fs::NamedFile;
 use rocket::get;
@@ -45,9 +44,9 @@ use rocket::tokio::process::{
     Child,
     ChildStdout,
 };
-use schemars::JsonSchema;
 use serde::Serialize;
 use strsim::normalized_levenshtein;
+use utoipa::ToSchema;
 
 // local imports
 use super::metadata_jobs::{
@@ -358,7 +357,7 @@ async fn replace_active_transcode(
 }
 
 /// Capability summary returned to clients during bootstrap.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct ServerCapabilitiesResponse {
     /// Application name.
     pub app_name: String,
@@ -377,7 +376,7 @@ pub struct ServerCapabilitiesResponse {
 }
 
 /// Metadata response for one browser-facing media item.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct ItemMetadataResponse {
     /// Stable database identifier for the item.
     pub item_id: i32,
@@ -388,7 +387,7 @@ pub struct ItemMetadataResponse {
 }
 
 /// Browser-facing person detail with related media credits.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct MetadataPersonResponse {
     /// Normalized person record.
     pub person: MetadataPersonSummary,
@@ -403,7 +402,7 @@ pub struct MetadataPersonResponse {
 }
 
 /// One media item credit for a person.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct MetadataPersonItemCredit {
     /// Stored credit details.
     pub credit: MetadataPersonCreditSummary,
@@ -414,7 +413,7 @@ pub struct MetadataPersonItemCredit {
 }
 
 /// Browser-facing mixed search result.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[serde(tag = "result_type", rename_all = "snake_case")]
 pub enum MediaSearchResult {
     /// Media item result such as a movie, show, season, episode, or future item type.
@@ -435,7 +434,7 @@ pub enum MediaSearchResult {
 }
 
 /// Active backend activity summary that the browser can poll.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct SystemActivity {
     /// Stable activity identifier.
     pub id: String,
@@ -472,7 +471,7 @@ pub struct SystemActivity {
 }
 
 /// Pollable activity response for the browser client.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct SystemActivitiesResponse {
     /// Unix timestamp when the snapshot was generated.
     pub generated_at: i64,
@@ -481,7 +480,7 @@ pub struct SystemActivitiesResponse {
 }
 
 /// Response returned after deleting missing catalog items.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct MissingItemsCleanupResponse {
     /// Library scoped by the cleanup request.
     pub library_id: i32,
@@ -496,7 +495,7 @@ pub struct MissingItemsCleanupResponse {
 }
 
 /// One locale supported by Koko metadata preferences.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct MetadataLocale {
     /// Koko locale key.
     pub key: String,
@@ -509,7 +508,7 @@ pub struct MetadataLocale {
 }
 
 /// Playback progress payload from the browser client.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct PlaybackProgressRequest {
     /// Current playback position in milliseconds.
     pub position_ms: i64,
@@ -523,7 +522,7 @@ pub struct PlaybackProgressRequest {
 }
 
 /// Request payload for linking a media item to provider metadata.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct LinkMetadataRequest {
     /// Provider to link.
     pub provider_id: MetadataProviderId,
@@ -534,14 +533,14 @@ pub struct LinkMetadataRequest {
 }
 
 /// Request to start a playback session.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateSessionRequest {
     pub item_id: i32,
     pub client_profile: crate::media::ClientProfile,
 }
 
 /// A safe, actionable failure for the session owner; internal process output stays in logs.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct PlaybackFailure {
     /// Stable failure category.
     pub code: String,
@@ -550,7 +549,7 @@ pub struct PlaybackFailure {
 }
 
 /// Current playback failure, if any, for a session owned by the caller.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, ToSchema)]
 pub struct PlaybackSessionStatus {
     /// Failure reported by the latest conversion process.
     pub error: Option<PlaybackFailure>,
@@ -3541,7 +3540,15 @@ async fn load_library_summary(
 }
 
 /// Return server bootstrap information for future browser and native clients.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_server_capabilities",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = ServerCapabilitiesResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/system/capabilities")]
 pub async fn get_server_capabilities(
     user_guard: UserGuard,
@@ -3570,7 +3577,15 @@ pub async fn get_server_capabilities(
 }
 
 /// Trigger a full catalog scan and return the updated summary for one library.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_scan_library",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = PersistedLibrarySummary),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/libraries/<library_id>/scan")]
 pub async fn scan_library(
     _admin: AdminGuard,
@@ -3695,7 +3710,15 @@ pub(super) async fn start_library_scan(
 }
 
 /// Delete items currently marked missing from one library's active catalog.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_delete_library_missing_items",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = MissingItemsCleanupResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[delete("/api/v1/libraries/<library_id>/missing")]
 pub async fn delete_library_missing_items(
     _admin: AdminGuard,
@@ -3740,7 +3763,15 @@ pub async fn delete_library_missing_items(
 }
 
 /// Return active backend activities such as metadata refresh work.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_system_activities",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = SystemActivitiesResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/system/activities")]
 pub async fn get_system_activities(
     _admin: AdminGuard,
@@ -3753,14 +3784,30 @@ pub async fn get_system_activities(
 }
 
 /// Return metadata provider status for the current server configuration.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_metadata_providers",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MetadataProviderStatus>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/metadata/providers")]
 pub fn get_metadata_providers(_user: UserGuard) -> Json<Vec<MetadataProviderStatus>> {
     Json(list_provider_statuses(&current_settings().metadata))
 }
 
 /// Return known locale keys and provider-specific mappings.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_metadata_locales",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MetadataLocale>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/metadata/locales")]
 pub fn get_metadata_locales(_user: UserGuard) -> Json<Vec<MetadataLocale>> {
     let locales = [
@@ -3787,7 +3834,15 @@ pub fn get_metadata_locales(_user: UserGuard) -> Json<Vec<MetadataLocale>> {
 }
 
 /// Return lightweight scan summaries for the configured media libraries.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_libraries",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<PersistedLibrarySummary>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/libraries")]
 pub async fn get_libraries(
     user_guard: UserGuard,
@@ -3819,7 +3874,15 @@ pub async fn get_libraries(
 }
 
 /// Return Kodi/Plex-style shelves for the browser home screen.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_home",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = MediaHome),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/home?<library_id>")]
 pub async fn get_home(
     user_guard: UserGuard,
@@ -3859,7 +3922,15 @@ pub async fn get_home(
 }
 
 /// Return the persisted file inventory for a synchronized media library.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_library_inventory",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = Vec<PersistedMediaFileSummary>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/libraries/<library_id>/files")]
 pub async fn get_library_inventory(
     _admin: AdminGuard,
@@ -3900,7 +3971,15 @@ pub async fn get_library_inventory(
 }
 
 /// Return browser-facing media items, optionally filtered to one library.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_items",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MediaItemSummary>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items?<library_id>")]
 pub async fn get_items(
     user_guard: UserGuard,
@@ -3944,7 +4023,15 @@ pub async fn get_items(
 }
 
 /// Return details for one browser-facing media item.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_item",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = MediaItemDetail),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>")]
 pub async fn get_item(
     user_guard: UserGuard,
@@ -4004,7 +4091,15 @@ pub async fn get_item(
 }
 
 /// Return accessible, available items of the same type using saved similarity metadata.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_similar_items",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MediaItemSummary>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/similar")]
 pub async fn get_similar_items(
     user_guard: UserGuard,
@@ -4031,7 +4126,15 @@ pub async fn get_similar_items(
 }
 
 /// Return a bounded page of source files for any item, including its descendants.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_item_files",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = crate::media::MediaItemSources),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/files?<offset>&<limit>")]
 pub async fn get_item_files(
     user_guard: UserGuard,
@@ -4054,7 +4157,16 @@ pub async fn get_item_files(
 }
 
 /// Create a new playback session.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_create_session",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    request_body = CreateSessionRequest,
+    responses(
+        (status = 200, description = "Success", body = crate::media::PlaybackSession),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/sessions", format = "json", data = "<request>")]
 pub async fn create_session(
     user_guard: UserGuard,
@@ -4115,7 +4227,15 @@ pub async fn create_session(
 }
 
 /// Delete a playback session.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_delete_session",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[delete("/api/v1/sessions/<session_id>")]
 pub async fn delete_session(
     user_guard: UserGuard,
@@ -4154,7 +4274,15 @@ pub async fn delete_session(
 }
 
 /// Inspect a session failure without exposing another user's playback or server internals.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_session_status",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = PlaybackSessionStatus),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/sessions/<session_id>/status")]
 pub async fn get_session_status(
     user_guard: UserGuard,
@@ -4423,7 +4551,15 @@ pub async fn get_session_stream(
 }
 
 /// Return direct-play versus transcode information for a media item.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_item_playback",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = PlaybackDecision),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/playback")]
 pub async fn get_item_playback(
     user_guard: UserGuard,
@@ -4500,7 +4636,16 @@ pub async fn stream_item(
 }
 
 /// Persist browser playback progress for a media item.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_update_item_progress",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    request_body = PlaybackProgressRequest,
+    responses(
+        (status = 200, description = "Playback progress updated"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post(
     "/api/v1/items/<item_id>/progress",
     format = "json",
@@ -4541,7 +4686,15 @@ pub async fn update_item_progress(
 }
 
 /// Return stored metadata matches and provider readiness for one media item.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_item_metadata",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = ItemMetadataResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/metadata")]
 pub async fn get_item_metadata(
     user_guard: UserGuard,
@@ -4605,7 +4758,15 @@ fn accessible_person_credits(
 }
 
 /// Return local screen credits for the person identified by a music artist.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_item_credits",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MetadataPersonItemCredit>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/credits")]
 pub async fn get_item_credits(
     user_guard: UserGuard,
@@ -4641,7 +4802,15 @@ pub async fn get_item_credits(
 }
 
 /// Return one normalized person and the media items they are credited on.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_person",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = MetadataPersonResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/people/<person_id>")]
 pub async fn get_person(
     user_guard: UserGuard,
@@ -4761,7 +4930,8 @@ pub async fn get_person_image(
 }
 
 /// Optional filters for a manual metadata search.
-#[derive(Debug, rocket::FromForm, JsonSchema)]
+#[derive(Debug, rocket::FromForm, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct ItemMetadataSearchQuery {
     /// Title override; otherwise use the current item title.
     pub query: Option<String>,
@@ -4776,7 +4946,16 @@ pub struct ItemMetadataSearchQuery {
 }
 
 /// Search a configured provider for metadata candidates for a media item.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_search_item_metadata",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    params(ItemMetadataSearchQuery),
+    responses(
+        (status = 200, description = "Success", body = Vec<MetadataSearchResult>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/metadata/search?<search..>")]
 pub async fn search_item_metadata(
     _admin: AdminGuard,
@@ -4913,7 +5092,15 @@ pub async fn search_item_metadata(
 }
 
 /// List specific narrations so an administrator can confirm the local audiobook version.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_get_audiobook_recordings",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = Vec<crate::media::AudiobookRecording>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/items/<item_id>/audiobook/recordings")]
 pub async fn get_audiobook_recordings(
     _admin: AdminGuard,
@@ -4969,7 +5156,16 @@ pub async fn get_audiobook_recordings(
 }
 
 /// Link a media item to a provider match and queue the fetched metadata snapshot.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_link_item_metadata",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    request_body = LinkMetadataRequest,
+    responses(
+        (status = 200, description = "Success", body = ItemMetadataSummary),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post(
     "/api/v1/items/<item_id>/metadata/link",
     format = "json",
@@ -5212,7 +5408,15 @@ pub async fn link_item_metadata(
 }
 
 /// Clear an item's provider metadata immediately and stop automatic matching until it is rematched.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_unlink_item_metadata",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[delete("/api/v1/items/<item_id>/metadata")]
 pub async fn unlink_item_metadata(
     _admin: AdminGuard,
@@ -5240,7 +5444,15 @@ pub async fn unlink_item_metadata(
 }
 
 /// Force-refresh the currently linked metadata snapshot for one media item.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_refresh_item_metadata",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = ItemMetadataSummary),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/items/<item_id>/metadata/refresh")]
 pub async fn refresh_item_metadata(
     _admin: AdminGuard,
@@ -5456,7 +5668,15 @@ async fn run_library_metadata_refresh(
 }
 
 /// Force-refresh every linked metadata item within one library.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_refresh_library_metadata",
+    tag = "Media",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = PersistedLibrarySummary),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/libraries/<library_id>/metadata/refresh")]
 pub async fn refresh_library_metadata(
     _admin: AdminGuard,
@@ -5807,7 +6027,15 @@ pub async fn get_item_subtitle(
 }
 
 /// Search browser-facing media items and metadata entities.
-#[openapi(tag = "Media")]
+#[utoipa::path(
+    operation_id = "media_search_items",
+    tag = "Media",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MediaSearchResult>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/search?<query>")]
 pub async fn search_items(
     user_guard: UserGuard,

@@ -20,7 +20,6 @@ use crate::{
 use diesel::QueryResult;
 use diesel::prelude::*;
 use once_cell::sync::Lazy;
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
@@ -39,9 +38,10 @@ use std::{
     time::Duration,
 };
 use tokio::io::AsyncWriteExt;
+use utoipa::ToSchema;
 
 /// Availability of a shared local episode copy.
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum DownloadState {
     /// Waiting for a background worker or the next playback request.
@@ -55,7 +55,7 @@ pub enum DownloadState {
 }
 
 /// Account-visible download status without server filesystem paths.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct DownloadInfo {
     /// Current download state.
     pub state: DownloadState,

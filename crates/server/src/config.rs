@@ -16,9 +16,9 @@ use config::{
 use diesel::prelude::*;
 use dirs::config_local_dir;
 use once_cell::sync::Lazy;
-use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 // local imports
 use crate::db::models::AppSetting;
@@ -33,7 +33,7 @@ const SCHEDULED_TASKS_SETTINGS_KEY: &str = "scheduled_tasks";
 const PODCAST_SETTINGS_KEY: &str = "podcasts";
 
 /// General settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct GeneralSettings {
     /// The directory where application data is stored.
     #[serde(default)]
@@ -41,7 +41,7 @@ pub struct GeneralSettings {
 }
 
 /// Supported library categories for configured media roots.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum MediaLibraryKind {
     /// Mixed content when the library is not limited to a single media type.
@@ -62,7 +62,7 @@ pub enum MediaLibraryKind {
 }
 
 /// Scanner implementation used to inventory a media library.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum MediaLibraryScanner {
     /// Choose the scanner that matches the library type.
@@ -338,7 +338,7 @@ fn normalized_unique_strings(values: impl IntoIterator<Item = String>) -> Vec<St
 }
 
 /// How metadata languages are chosen for a library.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum MediaLibraryMetadataLanguageMode {
     /// Use every language preferred by users who can access the library.
@@ -349,7 +349,7 @@ pub enum MediaLibraryMetadataLanguageMode {
 }
 
 /// A configured media-library root.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Default)]
 pub struct MediaLibrarySettings {
     /// Exclude this library from the combined Home feed without restricting access.
     #[serde(default)]
@@ -452,7 +452,7 @@ impl MediaLibrarySettings {
 }
 
 /// Media scanning settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Default)]
 pub struct MediaSettings {
     /// Configured media-library roots.
     #[serde(default)]
@@ -463,7 +463,7 @@ pub struct MediaSettings {
 }
 
 /// Supported external metadata providers.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum MetadataProviderId {
     /// TheMovieDB for movie and television metadata.
@@ -564,7 +564,7 @@ pub(crate) fn metadata_provider_api_key_configured(provider: &MetadataProviderSe
 }
 
 /// Configuration for one metadata provider.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataProviderSettings {
     /// Provider identifier.
     #[serde(default)]
@@ -590,7 +590,7 @@ pub struct MetadataProviderSettings {
 }
 
 /// Metadata acquisition settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataSettings {
     /// Ordered list of enabled and optional providers.
     #[serde(default)]
@@ -601,7 +601,7 @@ pub struct MetadataSettings {
 }
 
 /// Days when scheduled tasks can run.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ScheduledTaskWeekday {
     /// Monday.
@@ -622,7 +622,7 @@ pub enum ScheduledTaskWeekday {
 }
 
 /// Shared time window for scheduled tasks.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct ScheduledTaskWindowSettings {
     /// Local time when scheduled tasks may start, formatted as HH:MM.
     #[serde(default = "default_scheduled_task_window_start")]
@@ -636,7 +636,7 @@ pub struct ScheduledTaskWindowSettings {
 }
 
 /// Scheduled metadata refresh task settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataRefreshTaskSettings {
     /// Whether automatic stale metadata refreshes run from the scheduled task runner.
     #[serde(default = "default_scheduled_tasks_enabled")]
@@ -644,7 +644,7 @@ pub struct MetadataRefreshTaskSettings {
 }
 
 /// Scheduled trash cleanup task settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct TrashCleanupTaskSettings {
     /// Whether missing media item cleanup runs automatically.
     #[serde(default = "default_trash_cleanup_enabled")]
@@ -658,7 +658,7 @@ pub struct TrashCleanupTaskSettings {
 }
 
 /// Scheduled database maintenance task settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct DatabaseMaintenanceTaskSettings {
     /// Whether database checkpoint, cleanup, and vacuum maintenance runs automatically.
     #[serde(default = "default_scheduled_tasks_enabled")]
@@ -669,7 +669,7 @@ pub struct DatabaseMaintenanceTaskSettings {
 }
 
 /// Scheduled task settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct ScheduledTasksSettings {
     /// Whether the scheduled task runner is enabled.
     #[serde(default = "default_scheduled_tasks_enabled")]
@@ -689,7 +689,7 @@ pub struct ScheduledTasksSettings {
 }
 
 /// FFmpeg-related tooling settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct FfmpegSettings {
     /// Path or command name for the FFmpeg executable.
     #[serde(default = "default_ffmpeg_path")]
@@ -700,7 +700,7 @@ pub struct FfmpegSettings {
 }
 
 /// Server settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 pub struct ServerSettings {
     /// Whether to use HTTPS.
     #[serde(default)]
@@ -723,7 +723,7 @@ pub struct ServerSettings {
 }
 
 /// Application settings.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq, Default)]
 pub struct Settings {
     /// General settings.
     #[serde(default)]
@@ -752,7 +752,7 @@ pub struct Settings {
 }
 
 /// Storage policy for shared local podcast episodes.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(default)]
 pub struct PodcastSettings {
     /// Enable podcast discovery, subscriptions, downloads, and playback.
@@ -774,7 +774,7 @@ impl Default for PodcastSettings {
 }
 
 /// Optional server-side ebook conversion settings. Originals are always read-only.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(default)]
 pub struct ReaderSettings {
     /// Path to Calibre's ebook-convert executable, or a name resolved through PATH.

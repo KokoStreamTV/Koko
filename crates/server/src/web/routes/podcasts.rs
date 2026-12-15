@@ -8,7 +8,6 @@ use crate::{
     },
     web::routes::media::require_item_access,
 };
-use revolt_rocket_okapi::openapi;
 use rocket::{
     Request,
     delete,
@@ -23,11 +22,11 @@ use rocket::{
     },
     serde::json::Json,
 };
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
 };
+use utoipa::ToSchema;
 
 fn owner(user: &UserGuard) -> Result<i32, Status> {
     if !crate::config::current_settings().podcasts.enabled {
@@ -37,7 +36,7 @@ fn owner(user: &UserGuard) -> Result<i32, Status> {
 }
 
 /// Readable podcast operation failure.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize)]
 pub struct PodcastError {
     kind: &'static str,
     message: String,
@@ -77,7 +76,15 @@ fn require_enabled() -> Result<(), Error> {
 }
 
 /// Return popular podcasts or directory search results without adding any to Koko.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_discover",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<podcasts::DirectoryPodcast>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/podcasts/discover?<country>&<query>")]
 pub async fn discover(
     _user: UserGuard,
@@ -94,7 +101,15 @@ pub async fn discover(
     .map_err(error)
 }
 /// Return only the current account's subscriptions.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_list",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MediaItemSummary>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/podcasts")]
 pub async fn list(
     user: UserGuard,
@@ -107,19 +122,28 @@ pub async fn list(
         .map_err(|_| Status::InternalServerError)
 }
 /// A public RSS feed to subscribe to.
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct AddPodcast {
     /// Absolute HTTP or HTTPS feed URL.
     pub feed_url: String,
 }
 /// The subscribed show that can now be opened.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, ToSchema)]
 pub struct AddedPodcast {
     /// Shared root podcast item identifier.
     pub item_id: i32,
 }
 /// Subscribe to a directory entry or a manually entered public RSS feed URL.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_add",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    request_body = AddPodcast,
+    responses(
+        (status = 200, description = "Success", body = AddedPodcast),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/podcasts", format = "json", data = "<body>")]
 pub async fn add(
     user: UserGuard,
@@ -141,7 +165,15 @@ pub async fn add(
     Ok(Json(AddedPodcast { item_id }))
 }
 /// Remove this subscription and delete saved copies when no subscribers remain.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_remove",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[delete("/api/v1/podcasts/<id>")]
 pub async fn remove(
     user: UserGuard,
@@ -155,7 +187,15 @@ pub async fn remove(
     Ok(Status::NoContent)
 }
 /// Check a subscribed feed for new episodes immediately.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_refresh",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/api/v1/podcasts/<id>/refresh")]
 pub async fn refresh(
     user: UserGuard,
@@ -245,7 +285,15 @@ pub async fn stream(
 pub struct PodcastStreamFile(super::media::RangedFile);
 
 /// Return the account's full podcast queue, including episodes in every season.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_episodes",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = Vec<MediaItemSummary>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/podcasts/<id>/episodes")]
 pub async fn episodes(
     user: UserGuard,
@@ -266,14 +314,23 @@ pub async fn episodes(
 }
 
 /// Account-owned podcast playback preferences.
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct PodcastPreferences {
     /// Oldest-first or newest-first chronological queue order.
     pub playback_order: podcasts::PlaybackOrder,
 }
 
 /// Save this account's order without changing another subscriber's queue.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_preferences",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    request_body = PodcastPreferences,
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[put("/api/v1/podcasts/<id>/preferences", format = "json", data = "<body>")]
 pub async fn preferences(
     user: UserGuard,
@@ -296,7 +353,15 @@ pub async fn preferences(
 }
 
 /// Podcast shelves for this account's subscriptions, without directory entries.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_home",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = crate::media::MediaHome),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/podcasts/home")]
 pub async fn home(
     user: UserGuard,
@@ -327,7 +392,15 @@ pub async fn home(
 }
 
 /// Load one season incrementally, independently of playback order.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_season_episodes",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = podcasts::PodcastEpisodePage),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/podcasts/seasons/<id>/episodes?<offset>&<limit>")]
 pub async fn season_episodes(
     user: UserGuard,
@@ -367,7 +440,15 @@ pub async fn season_episodes(
 }
 
 /// Read only this account's podcast Home preferences.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_get_user_settings",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = podcasts::PodcastUserSettings),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/podcasts/settings")]
 pub async fn get_user_settings(
     user: UserGuard,
@@ -385,7 +466,16 @@ pub async fn get_user_settings(
 }
 
 /// Update personal presentation without changing another account or the global download policy.
-#[openapi(tag = "Podcasts")]
+#[utoipa::path(
+    operation_id = "podcasts_set_user_settings",
+    tag = "Podcasts",
+    security(("BearerAuth" = [])),
+    request_body = podcasts::PodcastUserSettings,
+    responses(
+        (status = 204, description = "No content"),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[put("/api/v1/podcasts/settings", format = "json", data = "<body>")]
 pub async fn set_user_settings(
     user: UserGuard,

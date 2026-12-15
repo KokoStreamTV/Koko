@@ -23,7 +23,6 @@ use diesel::{
     SelectableHelper,
     SqliteConnection,
 };
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
@@ -32,9 +31,10 @@ use std::collections::{
     HashMap,
     HashSet,
 };
+use utoipa::ToSchema;
 
 /// A saved queue owned by the current user.
-#[derive(Debug, Clone, Serialize, JsonSchema, Queryable, Selectable, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, Queryable, Selectable, PartialEq)]
 #[diesel(table_name = crate::db::schema::music_playlists)]
 pub struct MusicPlaylist {
     /// Stable playlist ID.
@@ -62,7 +62,7 @@ pub struct MusicPlaylist {
 }
 
 /// A live artwork reference, without copying provider images into the playlist.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct PlaylistArtwork {
     /// Stable item whose poster should be displayed.
     pub item_id: i32,
@@ -73,7 +73,7 @@ pub struct PlaylistArtwork {
 }
 
 /// Saved playlist plus only the songs the caller can still access.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct MusicPlaylistDetail {
     /// Playlist properties.
     pub playlist: MusicPlaylist,
@@ -84,7 +84,7 @@ pub struct MusicPlaylistDetail {
 }
 
 /// Actual queue order and progress, stored as scalar fields and relational entries.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct QueueState {
     /// Song IDs in actual playing order.
     pub item_ids: Vec<i32>,

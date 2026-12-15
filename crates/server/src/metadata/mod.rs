@@ -31,7 +31,6 @@ use diesel::{
 };
 use once_cell::sync::Lazy;
 use regex::Regex;
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
@@ -41,6 +40,7 @@ use sha2::{
     Sha256,
 };
 use strsim::normalized_levenshtein;
+use utoipa::ToSchema;
 
 mod artwork;
 pub(crate) mod cache_policy;
@@ -99,7 +99,7 @@ const METADATA_RESPONSE_CACHE_TTL_SECONDS: i64 = 24 * 60 * 60;
 pub const DEFAULT_METADATA_LOCALE: &str = "en-US";
 
 /// High-level descriptor for a metadata provider.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataProviderDescriptor {
     /// Stable identifier for the provider.
     pub id: MetadataProviderId,
@@ -128,7 +128,7 @@ pub struct MetadataProviderDescriptor {
 }
 
 /// How a metadata provider participates in metadata acquisition.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum MetadataProviderRole {
     /// Provider can be the primary source of item metadata.
@@ -138,7 +138,7 @@ pub enum MetadataProviderRole {
 }
 
 /// Runtime status for a metadata provider after applying user settings.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataProviderStatus {
     /// Stable identifier for the provider.
     pub id: MetadataProviderId,
@@ -173,7 +173,7 @@ pub struct MetadataProviderStatus {
 }
 
 /// Stored metadata match summary for one media item.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct ItemMetadataSummary {
     /// Stable row identifier for the metadata link.
     pub id: i32,
@@ -236,7 +236,7 @@ pub struct ItemMetadataSummary {
 }
 
 /// Provider-neutral person credit linked to stored metadata.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct ItemMetadataPersonSummary {
     /// Stable row identifier for the stored person credit.
     pub id: i32,
@@ -265,7 +265,7 @@ pub struct ItemMetadataPersonSummary {
 }
 
 /// Normalized provider-scoped person stored in Koko.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataPersonSummary {
     /// Stable person identifier.
     pub id: i32,
@@ -315,7 +315,7 @@ pub struct MetadataPersonEnrichmentTarget {
 }
 
 /// One credit connecting a normalized person to an item metadata link.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataPersonCreditSummary {
     /// Stable credit identifier.
     pub id: i32,
@@ -334,7 +334,7 @@ pub struct MetadataPersonCreditSummary {
 }
 
 /// Search result returned by a metadata provider.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq)]
 pub struct MetadataSearchResult {
     /// Provider identifier.
     pub provider_id: MetadataProviderId,
@@ -359,7 +359,7 @@ pub struct MetadataSearchResult {
 }
 
 /// Collection summary aggregated across linked metadata rows.
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
 pub struct MetadataCollectionSummary {
     /// Stable Koko collection identifier.
     pub id: String,

@@ -20,7 +20,6 @@ use diesel::{
     RunQueryDsl,
     SelectableHelper,
 };
-use revolt_rocket_okapi::openapi;
 use rocket::fs::NamedFile;
 use rocket::get;
 use rocket::http::Status;
@@ -32,11 +31,11 @@ use rocket::serde::{
     json::Json,
 };
 use rocket::tokio::fs;
-use schemars::JsonSchema;
 use sha2::{
     Digest,
     Sha256,
 };
+use utoipa::ToSchema;
 
 // local imports
 use crate::auth::{
@@ -54,7 +53,7 @@ use crate::globals::{
 const PROFILE_IMAGE_MAX_BYTES: usize = 2 * 1024 * 1024;
 const PROFILE_IMAGE_ROUTE_PREFIX: &str = "/api/v1/user-profile-images/";
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct CreateUserForm {
     pub username: String,
     pub password: String,
@@ -65,7 +64,7 @@ pub struct CreateUserForm {
     pub preferred_metadata_languages: Option<Vec<String>>,
 }
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct UpdateUserForm {
     pub username: String,
     pub admin: bool,
@@ -75,13 +74,13 @@ pub struct UpdateUserForm {
     pub preferred_metadata_languages: Option<Vec<String>>,
 }
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, ToSchema)]
 pub struct ProfileImageUploadForm {
     pub mime_type: String,
     pub data_base64: String,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct UserSummary {
     pub id: i32,
     pub username: String,
@@ -91,7 +90,7 @@ pub struct UserSummary {
     pub preferred_metadata_languages: Vec<String>,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct BootstrapResponse {
     pub has_users: bool,
     /// Whether the administrator enables podcast features on this server.
@@ -101,7 +100,15 @@ pub struct BootstrapResponse {
     pub current_user: Option<UserSummary>,
 }
 
-#[openapi(tag = "Users")]
+#[utoipa::path(
+    operation_id = "user_get_bootstrap",
+    tag = "Users",
+    security((), ("BearerAuth" = [])),
+    responses(
+        (status = 200, description = "Success", body = BootstrapResponse),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/bootstrap")]
 pub async fn get_bootstrap(
     user_guard: Option<UserGuard>,
@@ -157,7 +164,15 @@ pub async fn get_bootstrap(
     }))
 }
 
-#[openapi(tag = "Users")]
+#[utoipa::path(
+    operation_id = "user_list_users",
+    tag = "Users",
+    security(("BearerAuth" = ["admin"])),
+    responses(
+        (status = 200, description = "Success", body = Vec<UserSummary>),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[get("/api/v1/users")]
 pub async fn list_users(
     _admin_guard: AdminGuard,
@@ -181,7 +196,16 @@ pub async fn list_users(
     Ok(Json(users_list.into_iter().map(user_summary).collect()))
 }
 
-#[openapi(tag = "Users")]
+#[utoipa::path(
+    operation_id = "user_update_user",
+    tag = "Users",
+    security(("BearerAuth" = ["admin"])),
+    request_body = UpdateUserForm,
+    responses(
+        (status = 200, description = "Success", body = UserSummary),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[put(
     "/api/v1/users/<target_user_id>",
     format = "json",
@@ -300,7 +324,16 @@ pub async fn update_user(
     Ok(Json(user_summary(updated_user)))
 }
 
-#[openapi(tag = "Users")]
+#[utoipa::path(
+    operation_id = "user_create_user",
+    tag = "Users",
+    security((), ("BearerAuth" = ["admin"])),
+    request_body = CreateUserForm,
+    responses(
+        (status = 200, description = "Success", body = String),
+        (status = "default", response = crate::web::errors::ApiError)
+    )
+)]
 #[post("/create_user", format = "json", data = "<user_form>")]
 pub async fn create_user(
     auth_guard: Option<AdminGuard>,

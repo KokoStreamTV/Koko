@@ -2,25 +2,11 @@
 
 // modules
 mod errors;
+mod openapi;
 pub(crate) mod routes;
 
 // lib imports
 use diesel::Connection;
-use revolt_rocket_okapi::settings::UrlObject;
-use revolt_rocket_okapi::{
-    rapidoc::{
-        GeneralConfig,
-        HideShowConfig,
-        LayoutConfig,
-        RapiDocConfig,
-        RenderStyle,
-        make_rapidoc,
-    },
-    swagger_ui::{
-        SwaggerUIConfig,
-        make_swagger_ui,
-    },
-};
 use rocket::config::Config;
 use rocket::config::TlsConfig;
 use rocket::fairing::AdHoc;
@@ -174,35 +160,8 @@ pub fn rocket_with_db_path(custom_db_path: Option<String>) -> rocket::Rocket<roc
             })
         }))
         .mount("/", routes::api_routes())
-        .mount(
-            "/swagger-ui/",
-            make_swagger_ui(&SwaggerUIConfig {
-                url: "../openapi.json".to_owned(),
-                ..Default::default()
-            }),
-        )
-        .mount(
-            "/rapidoc/",
-            make_rapidoc(&RapiDocConfig {
-                general: GeneralConfig {
-                    spec_urls: vec![UrlObject::new(
-                        "General",
-                        "../openapi.json",
-                    )],
-                    ..Default::default()
-                },
-                layout: LayoutConfig {
-                    render_style: RenderStyle::Read,
-                    ..Default::default()
-                },
-                hide_show: HideShowConfig {
-                    allow_spec_url_load: false,
-                    allow_spec_file_load: false,
-                    ..Default::default()
-                },
-                ..Default::default()
-            }),
-        )
+        .manage(openapi::document())
+        .mount("/", openapi::routes())
         .mount("/", routes::spa_routes())
 }
 

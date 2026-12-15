@@ -24,7 +24,7 @@ async fn test_openapi_schema_document() {
     assert_eq!(response.status(), Status::Ok);
 
     let document: serde_json::Value = response.into_json().await.unwrap();
-    assert_eq!(document["openapi"], "3.0.0");
+    assert_eq!(document["openapi"], "3.1.0");
     assert_eq!(
         document["paths"]["/login"]["post"]["requestBody"]["content"]["application/json"]["schema"]
             ["$ref"],
@@ -82,6 +82,32 @@ async fn test_openapi_schema_document() {
             _ => {}
         }
     }
+    let provider = &schemas["MetadataProviderSettings"];
+    assert_eq!(
+        provider["properties"]["api_key_configured"]["readOnly"],
+        true
+    );
+    assert_eq!(provider["properties"]["clear_api_key"]["writeOnly"], true);
+    assert!(
+        !provider["required"]
+            .as_array()
+            .is_some_and(|required| { required.contains(&serde_json::json!("clear_api_key")) })
+    );
+
+    let paths = &document["paths"];
+    let bearer = &document["components"]["securitySchemes"]["BearerAuth"];
+    assert_eq!(bearer["type"], "http");
+    assert_eq!(bearer["scheme"], "bearer");
+    assert_eq!(bearer["bearerFormat"], "JWT");
+    assert_eq!(
+        paths["/api/v1/settings"]["get"]["security"],
+        serde_json::json!([{"BearerAuth": ["admin"]}])
+    );
+    assert_eq!(
+        paths["/api/v1/bootstrap"]["get"]["security"],
+        serde_json::json!([{}, {"BearerAuth": []}])
+    );
+    assert!(paths["/login"]["post"]["security"].is_null());
     assert_schema_references(&document, &document);
 }
 
@@ -102,13 +128,18 @@ async fn test_swagger_ui_route() {
     assert_eq!(script.status(), Status::Ok);
     assert_eq!(script.content_type(), Some(ContentType::JavaScript));
 
-    let config = client
-        .get("/swagger-ui/swagger-ui-config.json")
+    let initializer = client
+        .get("/swagger-ui/swagger-initializer.js")
         .dispatch()
         .await;
-    assert_eq!(config.status(), Status::Ok);
-    let config: serde_json::Value = config.into_json().await.unwrap();
-    assert_eq!(config["url"], "../openapi.json");
+    assert_eq!(initializer.status(), Status::Ok);
+    assert!(
+        initializer
+            .into_string()
+            .await
+            .unwrap()
+            .contains("\"../openapi.json\"")
+    );
 }
 
 #[rocket::async_test]

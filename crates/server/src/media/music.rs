@@ -6,12 +6,12 @@ use super::{
     CatalogMediaFile,
     Deserialize,
     HashMap,
-    JsonSchema,
     MediaItemDetail,
     MediaItemSummary,
     MetadataProviderId,
     PlannedMediaItem,
     Serialize,
+    ToSchema,
     Value,
     fallback_title_from_relative_path,
     sql_types,
@@ -32,7 +32,7 @@ pub(crate) use storage::{
 };
 
 /// Music tags used for grouping, ordering, and MusicBrainz matching.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub struct MusicMetadata {
     /// Performing artist credited on this track.
     pub artist: String,

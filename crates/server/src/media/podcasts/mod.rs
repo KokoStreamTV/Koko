@@ -51,16 +51,16 @@ pub(crate) use storage::{
 
 use crate::db::DbConn;
 
-use schemars::JsonSchema;
 use serde::{
     Deserialize,
     Serialize,
 };
+use utoipa::ToSchema;
 
 const MAX_FEED_BYTES: usize = 64 * 1024 * 1024;
 
 /// Origin of a podcast episode grouping.
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PodcastSeasonKind {
     /// An explicit season number supplied by the publisher.
@@ -70,7 +70,7 @@ pub enum PodcastSeasonKind {
 }
 
 /// Publisher-provided metadata retained from a podcast feed.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, PartialEq)]
 pub struct PodcastMetadata {
     /// Shared root podcast item identifier.
     pub podcast_id: i32,
@@ -125,7 +125,7 @@ pub struct PodcastMetadata {
 }
 
 /// A publisher-supplied transcript link with its language and media type.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq)]
 pub struct PodcastLink {
     /// Public document URL.
     pub url: String,
