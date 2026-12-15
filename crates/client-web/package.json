@@ -18,7 +18,7 @@
     "dompurify": "3.5.0",
     "foliate-js": "1.0.1",
     "libarchive.js": "2.0.2",
-    "lucide": "1.91.0",
+    "lucide": "1.92.0",
     "pdfjs-dist": "6.5.438"
   },
   "overrides": {
