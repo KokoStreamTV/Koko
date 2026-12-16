@@ -84,9 +84,8 @@ jobs:
             shell: bash
             build_artifact_prefix: build-windows
             build_artifact_path: build-artifact
-        exclude:
-          - run: test
-            target: aarch64-pc-windows-msvc
+            # The main integration suite hit the 300-second Tarpaulin timeout on Windows ARM64.
+            tarpaulin_timeout: 600
     name: ${{ matrix.run == 'test' && 'Test' || 'Build' }} (${{ matrix.target }})
     permissions:
       contents: read
@@ -216,7 +215,7 @@ jobs:
             --locked \
             --color always \
             --engine llvm \
-            --timeout 300 \
+            --timeout ${{ matrix.tarpaulin_timeout || 300 }} \
             "${tarpaulin_args[@]}" \
             --no-fail-fast \
             --out Xml \

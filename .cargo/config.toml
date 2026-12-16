@@ -32,3 +32,8 @@ linker = "arm-linux-gnueabihf-gcc"
 # TODO: compilation/linking fails
 linker = "C:\\msys64\\mingw64\\bin\\gcc.exe"
 ar = "C:\\msys64\\mingw64\\bin\\ar.exe"
+
+[target.aarch64-pc-windows-msvc]
+# MSVC pads the LLVM profile names section on ARM64, preventing Tarpaulin from reading coverage.
+# https://github.com/rust-lang/rust/issues/150123
+linker = "rust-lld"
