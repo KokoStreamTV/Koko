@@ -205,6 +205,11 @@ jobs:
         run: |
           tarpaulin_args=()
           case "${{ matrix.target }}" in
+            aarch64-pc-windows-msvc)
+              # MSVC pads the profile names section on ARM64, which breaks Tarpaulin's LLVM profile reader.
+              # https://github.com/rust-lang/rust/issues/150123
+              export CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER=rust-lld
+              ;;
             aarch64-unknown-linux-gnu)
               tarpaulin_args+=(--jobs 1)
               ;;
