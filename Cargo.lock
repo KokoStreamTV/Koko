@@ -198,9 +198,9 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "api_bindium"
-version = "0.5.3"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7fd4b4efc9e225b4ee2ad3c562cf0d8f26ae3e69e1a815298af195f06a7795d1"
+checksum = "0b5cd2b53344f10ea3d422f12e2d4f0e2d79a6979c84c28b88696e1b17d9a84e"
 dependencies = [
  "async-io",
  "blocking",
@@ -4396,9 +4396,9 @@ checksum = "9252111cf132ba0929b6f8e030cac2a24b507f3a4d6db6fb2896f27b354c714b"
 
 [[package]]
 name = "musicbrainz_rs"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16dc884df7a9e0cbb9b020940cf73c45e4cc2700d86ffa4daac47237e1d5fac4"
+checksum = "531cf8f608cc45de5046c9abd5312f9ff4bca80bda580cd591ca26b97b59018f"
 dependencies = [
  "api_bindium",
  "bon",
