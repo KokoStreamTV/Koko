@@ -173,60 +173,38 @@ pub(crate) async fn fetch_snapshot(
     let external_id_string = external_id.to_string();
     let normalized_media_type = media_type.trim().to_ascii_lowercase();
 
-    run_tmdb_blocking(move || match normalized_media_type.as_str() {
-        "movie" => {
-            let client = TmdbConfiguration::with_api_key(api_key);
-            let details = localized_tmdb_details(
-                &client,
-                &format!("movie/{external_id_number}"),
-                &language,
-                &image_languages,
-                "videos,images,release_dates,external_ids,credits",
+    let append_to_response = match normalized_media_type.as_str() {
+        "movie" => "videos,images,release_dates,external_ids,credits",
+        "tv" => "videos,images,content_ratings,external_ids,credits",
+        other => return Err(format!("Unsupported TMDB media type: {other}")),
+    };
+
+    run_tmdb_blocking(move || {
+        let client = TmdbConfiguration::with_api_key(api_key);
+        let details = localized_tmdb_details(
+            &client,
+            &format!("{normalized_media_type}/{external_id_number}"),
+            &language,
+            &image_languages,
+            append_to_response,
+        )
+        .map_err(|error| {
+            format!(
+                "TMDB details lookup for {normalized_media_type}:{external_id_string} failed: \
+                 {error}"
             )
-            .map_err(|error| {
-                format!(
-                    "TMDB details lookup for movie:{} failed: {}",
-                    external_id_string, error
-                )
-            })?;
-            let payload_json = enriched_tmdb_payload_json(
-                &client,
-                &details,
-                &language,
-                &image_languages,
-                include_person_details,
-            );
-            let mut snapshot = movie_snapshot_from_details(&external_id_string, &details);
-            snapshot.provider_payload_json = payload_json;
-            Ok(snapshot)
-        }
-        "tv" => {
-            let client = TmdbConfiguration::with_api_key(api_key);
-            let details = localized_tmdb_details(
-                &client,
-                &format!("tv/{external_id_number}"),
-                &language,
-                &image_languages,
-                "videos,images,content_ratings,external_ids,credits",
-            )
-            .map_err(|error| {
-                format!(
-                    "TMDB details lookup for tv:{} failed: {}",
-                    external_id_string, error
-                )
-            })?;
-            let payload_json = enriched_tmdb_payload_json(
-                &client,
-                &details,
-                &language,
-                &image_languages,
-                include_person_details,
-            );
-            let mut snapshot = tv_snapshot_from_details(&external_id_string, &details);
-            snapshot.provider_payload_json = payload_json;
-            Ok(snapshot)
-        }
-        other => Err(format!("Unsupported TMDB media type: {}", other)),
+        })?;
+        let payload_json = enriched_tmdb_payload_json(
+            &client,
+            &details,
+            &language,
+            &image_languages,
+            include_person_details,
+        );
+        let mut snapshot =
+            snapshot_from_details(&external_id_string, &normalized_media_type, &details);
+        snapshot.provider_payload_json = payload_json;
+        Ok(snapshot)
     })
     .await
 }
@@ -1025,40 +1003,23 @@ fn movie_search_result_from_object(item: MovieListItem) -> Option<MetadataSearch
     })
 }
 
-fn movie_snapshot_from_details(
+fn snapshot_from_details(
     external_id: &str,
+    media_type: &str,
     details: &Value,
 ) -> StoredMetadataSnapshot {
+    let (title_key, date_key) =
+        if media_type == "tv" { ("name", "first_air_date") } else { ("title", "release_date") };
     let field = |key| details.get(key).and_then(Value::as_str);
     StoredMetadataSnapshot {
         provider_id: MetadataProviderId::Tmdb,
         external_id: external_id.to_string(),
-        media_type: Some("movie".into()),
-        title: field("title").map(ToOwned::to_owned),
+        media_type: Some(media_type.into()),
+        title: field(title_key).map(ToOwned::to_owned),
         overview: text_field(details, "overview"),
         artwork_url: field("poster_path").map(|path| tmdb_image_url(path, "w500")),
         backdrop_url: field("backdrop_path").map(|path| tmdb_image_url(path, "w1280")),
-        release_year: extract_release_year(field("release_date").map(ToOwned::to_owned)),
-        locale_key: crate::metadata::DEFAULT_METADATA_LOCALE.to_string(),
-        provider_locale_key: None,
-        provider_payload_json: serde_json::to_string(details).ok(),
-    }
-}
-
-fn tv_snapshot_from_details(
-    external_id: &str,
-    details: &Value,
-) -> StoredMetadataSnapshot {
-    let field = |key| details.get(key).and_then(Value::as_str);
-    StoredMetadataSnapshot {
-        provider_id: MetadataProviderId::Tmdb,
-        external_id: external_id.to_string(),
-        media_type: Some("tv".into()),
-        title: field("name").map(ToOwned::to_owned),
-        overview: text_field(details, "overview"),
-        artwork_url: field("poster_path").map(|path| tmdb_image_url(path, "w500")),
-        backdrop_url: field("backdrop_path").map(|path| tmdb_image_url(path, "w1280")),
-        release_year: extract_release_year(field("first_air_date").map(ToOwned::to_owned)),
+        release_year: extract_release_year(field(date_key).map(ToOwned::to_owned)),
         locale_key: crate::metadata::DEFAULT_METADATA_LOCALE.to_string(),
         provider_locale_key: None,
         provider_payload_json: serde_json::to_string(details).ok(),
@@ -1860,6 +1821,26 @@ mod tests {
     }
 
     #[test]
+    fn tmdb_snapshots_use_the_title_and_date_from_the_selected_endpoint() {
+        let details = serde_json::json!({
+            "title": "Movie title",
+            "name": "TV title",
+            "release_date": "2001-01-01",
+            "first_air_date": "2020-01-01"
+        });
+
+        for (media_type, title, year) in [
+            ("movie", "Movie title", 2001),
+            ("tv", "TV title", 2020),
+        ] {
+            let snapshot = super::snapshot_from_details("42", media_type, &details);
+            assert_eq!(snapshot.media_type.as_deref(), Some(media_type));
+            assert_eq!(snapshot.title.as_deref(), Some(title));
+            assert_eq!(snapshot.release_year, Some(year));
+        }
+    }
+
+    #[test]
     fn tmdb_localized_details_preserve_image_languages_and_appended_metadata() {
         let (client, server) = mock_tmdb_response(serde_json::json!({
             "name": "Une série",
@@ -1876,7 +1857,7 @@ mod tests {
             "images,external_ids",
         )
         .unwrap();
-        let snapshot = super::tv_snapshot_from_details("42", &details);
+        let snapshot = super::snapshot_from_details("42", "tv", &details);
         assert_eq!(snapshot.title.as_deref(), Some("Une série"));
         assert_eq!(snapshot.release_year, Some(2020));
         let metadata = super::metadata_details(&snapshot);
