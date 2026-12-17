@@ -3,6 +3,7 @@ import { after, beforeEach, test } from 'node:test';
 import { createServer as createHttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
+import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
 // Load the actual TypeScript views through the existing Vite dependency.
@@ -49,6 +50,53 @@ beforeEach(() => {
       message: `event-${index}`,
     })),
   };
+});
+
+test('all accounts can open the standalone licenses page without leaving General settings', () => {
+  for (const admin of [true, false]) {
+    state.bootstrap.current_user.admin = admin;
+    assert.match(renderSettingsPage(), /href="\/licenses\.html" target="_blank" rel="noopener">Dependency licenses<\/a>/);
+  }
+});
+
+test('notices escape package content and share only identical texts across versions', async () => {
+  const { renderLicenses } = await server.ssrLoadModule('/licenses.ts');
+  const pkg = {
+    name: 'icons<&>', version: '1.2.3', license: 'MIT & ISC',
+    files: [{ name: 'LICENSE', text: 'Copyright A</pre><SCRIPT>bad()</SCRIPT>' }],
+  };
+  const html = renderLicenses([pkg], [
+    { ...pkg, version: '2.0.0' },
+    { ...pkg, version: '3.0.0', files: [{ name: 'LICENSE', text: 'Copyright B' }] },
+    { ...pkg, version: '4.0.0', files: [] },
+  ]);
+  assert.match(html, /icons&lt;&amp;&gt;/);
+  assert.match(html, /MIT &amp; ISC/);
+  const document = JSDOM.fragment(html);
+  assert.equal(document.querySelector('script'), null);
+  assert.equal(document.querySelector('#notice-1 pre').textContent, pkg.files[0].text);
+  assert.equal(html.match(/href="#notice-1"/g).length, 2);
+  assert.equal(html.match(/Copyright A/g).length, 1);
+  assert.match(html, /Copyright B/);
+  assert.match(html, /4\.0\.0[\s\S]*No bundled text/);
+});
+
+test('the license page includes transitive packages, reader assets and server crates', async () => {
+  const response = await fetch(`http://127.0.0.1:${assetServer.address().port}/licenses.html`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/html/);
+  const html = await response.text();
+  assert.match(html, />comlink </);
+  assert.match(html, />wasm\/LICENSE_/);
+  assert.match(html, />rocket </);
+  assert.doesNotMatch(html, />(?:eslint|rstest|xtask) </);
+  assert.doesNotMatch(html, /manifest_path/);
+  const { document } = new JSDOM(html).window;
+  assert.equal(document.querySelector('script, link'), null);
+  for (const link of document.links) {
+    assert.ok(link.getAttribute('href').startsWith('#'));
+    assert.ok(document.getElementById(link.hash.slice(1)), link.hash);
+  }
 });
 
 test('pages explicitly request the application favicon, which is served as icon bytes', async () => {
