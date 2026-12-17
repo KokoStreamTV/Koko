@@ -1,6 +1,10 @@
 /** Bundles the client and serves backend artwork and local reader worker assets in development. */
 import { cp, mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite';
+import { buildLicenses, pdfAssetFolders } from './licenses';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
 
 /** Serve backend-owned images when developing or previewing without a Rust server. */
 function serveBackendAssets(server: ViteDevServer | PreviewServer): void {
@@ -57,13 +61,32 @@ function serveBackendAssets(server: ViteDevServer | PreviewServer): void {
 
 export default defineConfig({
   plugins: [{
+    name: 'dependency-licenses',
+    async generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'licenses.html', source: await buildLicenses(root) });
+    },
+    configureServer(server) {
+      let page: Promise<string> | undefined;
+      server.middlewares.use('/licenses.html', async (_request, response, next) => {
+        try {
+          page ??= buildLicenses(root);
+          const html = await page;
+          response.setHeader('Content-Type', 'text/html; charset=utf-8');
+          response.end(html);
+        } catch (error) {
+          page = undefined;
+          next(error);
+        }
+      });
+    },
+  }, {
     name: 'backend-assets',
     configureServer: serveBackendAssets,
     configurePreviewServer: serveBackendAssets,
     async closeBundle() {
       const output = new URL('dist/assets/reader/', import.meta.url);
       await mkdir(output, { recursive: true });
-      await Promise.all(['cmaps', 'standard_fonts', 'wasm'].map((folder) =>
+      await Promise.all(pdfAssetFolders.map((folder) =>
         cp(new URL(`node_modules/pdfjs-dist/${folder}/`, import.meta.url), new URL(`pdfjs/${folder}/`, output), { recursive: true })));
       await mkdir(new URL('libarchive/', output), { recursive: true });
       await Promise.all(['worker-bundle.js', 'libarchive.wasm'].map((file) =>

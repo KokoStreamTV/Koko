@@ -25,6 +25,7 @@ Current product direction highlights:
 - The browser UI is targeting a Kodi/Plex-style media-first experience.
 - TheMovieDB is the first planned online metadata source for movies and TV.
 - Packaged builds include `ffmpeg` and `ffprobe` from LizardByte/build-deps. Explicit executable paths remain configurable.
+- Open **Settings → General → Dependency licenses** to read the web client and server notices offline.
 - macOS packages require macOS 15.0 or later.
 
 If you are interested in this project, please leave a star and watch the repository for updates.

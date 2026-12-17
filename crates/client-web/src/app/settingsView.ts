@@ -771,6 +771,7 @@ export function renderSettingsPage(): string {
         ${renderPageNavbar('Settings', heading.label, settingsDescription(heading.description))}
         ${renderSettingsActions(section, heading.label, admin ? Boolean(settings) : Boolean(state.bootstrap?.current_user))}
         ${settingsContent}
+        ${section === 'general' ? '<p><a href="/licenses.html" target="_blank" rel="noopener">Dependency licenses</a></p>' : ''}
       </div>
     </div>
   `;
