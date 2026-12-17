@@ -57,7 +57,7 @@ function clientPackages(root: string): Package[] {
   for (const path of Object.keys(packages)) {
     const pkg = packages[path];
     if (!path || pkg.dev || pkg.optional) continue;
-    if (!/^node_modules\//.test(path) || path.split('/').includes('..') || path.includes('\\')) {
+    if (!path.startsWith('node_modules/') || path.split('/').includes('..') || path.includes('\\')) {
       throw new Error(`Unexpected dependency path: ${path}`);
     }
     const directory = join(root, path);

@@ -3,6 +3,7 @@ import { after, beforeEach, test } from 'node:test';
 import { createServer as createHttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
+import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
 // Load the actual TypeScript views through the existing Vite dependency.
@@ -62,7 +63,7 @@ test('notices escape package content and share only identical texts across versi
   const { renderLicenses } = await server.ssrLoadModule('/licenses.ts');
   const pkg = {
     name: 'icons<&>', version: '1.2.3', license: 'MIT & ISC',
-    files: [{ name: 'LICENSE', text: 'Copyright A</pre><script>bad()</script>' }],
+    files: [{ name: 'LICENSE', text: 'Copyright A</pre><SCRIPT>bad()</SCRIPT>' }],
   };
   const html = renderLicenses([pkg], [
     { ...pkg, version: '2.0.0' },
@@ -71,7 +72,9 @@ test('notices escape package content and share only identical texts across versi
   ]);
   assert.match(html, /icons&lt;&amp;&gt;/);
   assert.match(html, /MIT &amp; ISC/);
-  assert.doesNotMatch(html, /<script>/);
+  const document = JSDOM.fragment(html);
+  assert.equal(document.querySelector('script'), null);
+  assert.equal(document.querySelector('#notice-1 pre').textContent, pkg.files[0].text);
   assert.equal(html.match(/href="#notice-1"/g).length, 2);
   assert.equal(html.match(/Copyright A/g).length, 1);
   assert.match(html, /Copyright B/);
@@ -87,9 +90,13 @@ test('the license page includes transitive packages, reader assets and server cr
   assert.match(html, />wasm\/LICENSE_/);
   assert.match(html, />rocket </);
   assert.doesNotMatch(html, />(?:eslint|rstest|xtask) </);
-  assert.doesNotMatch(html, /<script|<link |manifest_path/);
-  const ids = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g), match => match[1]));
-  for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.has(id), id);
+  assert.doesNotMatch(html, /manifest_path/);
+  const { document } = new JSDOM(html).window;
+  assert.equal(document.querySelector('script, link'), null);
+  for (const link of document.links) {
+    assert.ok(link.getAttribute('href').startsWith('#'));
+    assert.ok(document.getElementById(link.hash.slice(1)), link.hash);
+  }
 });
 
 test('pages explicitly request the application favicon, which is served as icon bytes', async () => {
