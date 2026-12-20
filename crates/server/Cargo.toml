@@ -68,7 +68,7 @@ log = "=0.4.35"
 musicbrainz_rs = { version = "=0.15.0", features = ["async", "rustls"] }
 once_cell = "=1.21.4"
 rand = "=0.10.5"
-rcgen = "=0.14.10"
+rcgen = "=0.14.12"
 regex = "=1.13.2"
 roxmltree = "=0.21.3"
 reqwest = { version = "=0.13.5", default-features = false, features = ["json", "query", "rustls"] }
