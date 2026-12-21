@@ -912,6 +912,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "branches"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "51c82644050cf88ebc2708889f6e609a908226d0d4d4684ca94c3cd60e62a57d"
+
+[[package]]
 name = "bs58"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3861,7 +3867,7 @@ dependencies = [
  "async-std",
  "base64 0.23.1",
  "bcrypt",
- "branches",
+ "branches 0.5.2",
  "cargo_metadata",
  "chrono",
  "config",
@@ -7615,7 +7621,7 @@ dependencies = [
  "aristo",
  "bigdecimal",
  "bitflags 2.13.2",
- "branches",
+ "branches 0.4.6",
  "bumpalo",
  "bytemuck",
  "cfg_aliases",
