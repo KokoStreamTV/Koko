@@ -2,15 +2,45 @@ mod response;
 
 use std::collections::HashSet;
 
+use reqwest::blocking::{
+    Client,
+    RequestBuilder,
+};
+use reqwest::redirect::Policy;
+use serde::Deserialize;
 use serde_json::Value;
 use strsim::normalized_levenshtein;
-use tmdb_client::apis::client::APIClient as TmdbApiClient;
+use tmdb_client::apis::{
+    Error as TmdbApiError,
+    collections_api::{
+        CollectionDetailsParams,
+        collection_details,
+    },
+    configuration::{
+        ApiKey,
+        Configuration as TmdbConfiguration,
+    },
+    find_api::{
+        FindByIdParams,
+        find_by_id,
+    },
+    tv_episodes_api::{
+        TvEpisodeDetailsParams,
+        tv_episode_details,
+    },
+    tv_seasons_api::{
+        TvSeasonDetailsParams,
+        tv_season_details,
+    },
+    tv_series_api::{
+        TvSeriesDetailsParams,
+        tv_series_details,
+    },
+};
 use tmdb_client::models::{
-    EpisodeDetails,
-    MovieDetails,
-    MovieObject,
-    SeasonDetails,
-    TvDetails,
+    MovieListItem,
+    TvEpisodeDetails,
+    TvSeasonDetails,
 };
 
 use crate::config::{
@@ -46,6 +76,7 @@ use crate::metadata::{
     write_metadata_response_cache_text,
 };
 
+const TMDB_ORIGIN: &str = "https://api.themoviedb.org";
 const TMDB_IMAGE_BASE: &str = "https://image.tmdb.org/t/p";
 
 pub(crate) fn descriptor() -> MetadataProviderDescriptor {
@@ -97,25 +128,45 @@ pub(crate) async fn search(
     let language = provider.language;
     let expected_media_type = media_type.map(|value| value.trim().to_ascii_lowercase());
     run_tmdb_blocking(move || {
-        let client = TmdbApiClient::new_with_api_key(api_key);
-        let payload = client
-            .search_api()
-            .get_search_multi_paginated(&query, Some(&language), Some(1), Some(false), None)
-            .map_err(|error| format!("TMDB search query {:?} failed: {}", query, error))?;
-        Ok(payload
-            .results
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(search_result_from_value)
+        let client = tmdb_configuration(api_key)?;
+        let payload = send_tmdb_request(tmdb_search_request(&client, &query, &language))
+            .map_err(|error| format!("TMDB search query {query:?} failed: {error}"))?;
+        Ok(tmdb_search_results(&payload)
             .filter(|result| {
                 expected_media_type
                     .as_deref()
-                    .map(|expected| result.media_type == expected)
-                    .unwrap_or(true)
+                    .is_none_or(|media_type| result.media_type == media_type)
             })
             .collect())
     })
     .await
+}
+
+fn tmdb_search_request(
+    client: &TmdbConfiguration,
+    query: &str,
+    language: &str,
+) -> RequestBuilder {
+    tmdb_request(
+        client,
+        "search/multi",
+        &[
+            ("query", query),
+            ("language", language),
+            ("page", "1"),
+            ("include_adult", "false"),
+        ],
+    )
+}
+
+fn tmdb_search_results(payload: &Value) -> impl Iterator<Item = MetadataSearchResult> + '_ {
+    // The generated multi-search model omits first_air_date on TV results.
+    payload
+        .get("results")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(search_result_from_value)
 }
 
 pub(crate) async fn fetch_snapshot(
@@ -132,62 +183,38 @@ pub(crate) async fn fetch_snapshot(
     let external_id_string = external_id.to_string();
     let normalized_media_type = media_type.trim().to_ascii_lowercase();
 
-    run_tmdb_blocking(move || match normalized_media_type.as_str() {
-        "movie" => {
-            let client = TmdbApiClient::new_with_api_key(api_key.clone());
-            let details = client
-                .movies_api()
-                .get_movie_details(
-                    external_id_number,
-                    Some(&language),
-                    Some(&image_languages),
-                    Some("videos,images,release_dates,external_ids,credits"),
-                )
-                .map_err(|error| {
-                    format!(
-                        "TMDB details lookup for movie:{} failed: {}",
-                        external_id_string, error
-                    )
-                })?;
-            let payload_json = enriched_tmdb_payload_json(
-                &client,
-                &details,
-                &language,
-                &image_languages,
-                include_person_details,
-            );
-            let mut snapshot = movie_snapshot_from_details(&external_id_string, &details);
-            snapshot.provider_payload_json = payload_json;
-            Ok(snapshot)
-        }
-        "tv" => {
-            let client = TmdbApiClient::new_with_api_key(api_key);
-            let details = client
-                .tv_api()
-                .get_tv_details(
-                    external_id_number,
-                    Some(&language),
-                    Some(&image_languages),
-                    Some("videos,images,content_ratings,external_ids,credits"),
-                )
-                .map_err(|error| {
-                    format!(
-                        "TMDB details lookup for tv:{} failed: {}",
-                        external_id_string, error
-                    )
-                })?;
-            let payload_json = enriched_tmdb_payload_json(
-                &client,
-                &details,
-                &language,
-                &image_languages,
-                include_person_details,
-            );
-            let mut snapshot = tv_snapshot_from_details(&external_id_string, &details);
-            snapshot.provider_payload_json = payload_json;
-            Ok(snapshot)
-        }
-        other => Err(format!("Unsupported TMDB media type: {}", other)),
+    let append_to_response = match normalized_media_type.as_str() {
+        "movie" => "videos,images,release_dates,external_ids,credits",
+        "tv" => "videos,images,content_ratings,external_ids,credits",
+        other => return Err(format!("Unsupported TMDB media type: {other}")),
+    };
+
+    run_tmdb_blocking(move || {
+        let client = tmdb_configuration(api_key)?;
+        let details = send_tmdb_request(localized_tmdb_details_request(
+            &client,
+            &format!("{normalized_media_type}/{external_id_number}"),
+            &language,
+            &image_languages,
+            append_to_response,
+        ))
+        .map_err(|error| {
+            format!(
+                "TMDB details lookup for {normalized_media_type}:{external_id_string} failed: \
+                 {error}"
+            )
+        })?;
+        let payload_json = enriched_tmdb_payload_json(
+            &client,
+            &details,
+            &language,
+            &image_languages,
+            include_person_details,
+        );
+        let mut snapshot =
+            snapshot_from_details(&external_id_string, &normalized_media_type, &details);
+        snapshot.provider_payload_json = payload_json;
+        Ok(snapshot)
     })
     .await
 }
@@ -271,16 +298,23 @@ async fn find_tmdb_movie_by_external_id(
     let external_id = external_id.to_string();
     let external_source = external_source.to_string();
     run_tmdb_blocking(move || {
-        let client = TmdbApiClient::new_with_api_key(api_key);
-        let payload = client
-            .find_api()
-            .get_find_external_id(&external_id, &external_source, Some(&language))
-            .map_err(|error| {
-                format!(
-                    "TMDB external id lookup for {}:{} failed: {}",
-                    external_source, external_id, error
-                )
-            })?;
+        let client = tmdb_configuration(api_key)?;
+        let payload = find_by_id(
+            &client,
+            FindByIdParams {
+                external_id: external_id.clone(),
+                external_source: external_source.clone(),
+                language: Some(language),
+            },
+        )
+        .map_err(|error| {
+            format!(
+                "TMDB external id lookup for {}:{} failed: {}",
+                external_source,
+                external_id,
+                tmdb_api_error(error)
+            )
+        })?;
         Ok(payload
             .movie_results
             .unwrap_or_default()
@@ -330,16 +364,22 @@ pub(crate) async fn load_show_descendant_targets(
     let show_id = parse_external_id(show_external_id, "tv")?;
     let show_external_id = show_external_id.to_string();
     run_tmdb_blocking(move || {
-        let client = TmdbApiClient::new_with_api_key(api_key);
-        let details = client
-            .tv_api()
-            .get_tv_details(show_id, Some(&language), None, None)
-            .map_err(|error| {
-                format!(
-                    "TMDB descendant lookup for tv:{} failed: {}",
-                    show_external_id, error
-                )
-            })?;
+        let client = tmdb_configuration(api_key)?;
+        let details = tv_series_details(
+            &client,
+            TvSeriesDetailsParams {
+                series_id: show_id,
+                language: Some(language.clone()),
+                ..Default::default()
+            },
+        )
+        .map_err(|error| {
+            format!(
+                "TMDB descendant lookup for tv:{} failed: {}",
+                show_external_id,
+                tmdb_api_error(error)
+            )
+        })?;
 
         let mut season_numbers = details
             .seasons
@@ -353,15 +393,23 @@ pub(crate) async fn load_show_descendant_targets(
 
         let mut targets = Vec::new();
         for season_number in season_numbers {
-            let season_details = client
-                .tv_seasons_api()
-                .get_tv_season_details(show_id, season_number, Some(&language), None, None)
-                .map_err(|error| {
-                    format!(
-                        "TMDB descendant lookup for tv:{} season {} failed: {}",
-                        show_external_id, season_number, error
-                    )
-                })?;
+            let season_details = tv_season_details(
+                &client,
+                TvSeasonDetailsParams {
+                    series_id: show_id,
+                    season_number,
+                    language: Some(language.clone()),
+                    ..Default::default()
+                },
+            )
+            .map_err(|error| {
+                format!(
+                    "TMDB descendant lookup for tv:{} season {} failed: {}",
+                    show_external_id,
+                    season_number,
+                    tmdb_api_error(error)
+                )
+            })?;
             for episode in season_details.episodes.unwrap_or_default() {
                 let Some(episode_number) = episode.episode_number.filter(|number| *number > 0)
                 else {
@@ -393,22 +441,24 @@ pub(crate) async fn fetch_season_snapshot(
     let show_id = parse_external_id(show_external_id, "tv")?;
     let show_external_id = show_external_id.to_string();
     run_tmdb_blocking(move || {
-        let client = TmdbApiClient::new_with_api_key(api_key);
-        let details = client
-            .tv_seasons_api()
-            .get_tv_season_details(
-                show_id,
+        let client = tmdb_configuration(api_key)?;
+        let details = tv_season_details(
+            &client,
+            TvSeasonDetailsParams {
+                series_id: show_id,
                 season_number,
-                Some(&language),
-                None,
-                Some("credits"),
+                append_to_response: Some("credits".into()),
+                language: Some(language.clone()),
+            },
+        )
+        .map_err(|error| {
+            format!(
+                "TMDB season lookup for tv:{}:season:{} failed: {}",
+                show_external_id,
+                season_number,
+                tmdb_api_error(error)
             )
-            .map_err(|error| {
-                format!(
-                    "TMDB season lookup for tv:{}:season:{} failed: {}",
-                    show_external_id, season_number, error
-                )
-            })?;
+        })?;
         let payload_json = enriched_tmdb_payload_json(
             &client,
             &details,
@@ -436,23 +486,26 @@ pub(crate) async fn fetch_episode_snapshot(
     let show_id = parse_external_id(show_external_id, "tv")?;
     let show_external_id = show_external_id.to_string();
     run_tmdb_blocking(move || {
-        let client = TmdbApiClient::new_with_api_key(api_key);
-        let details = client
-            .tv_episodes_api()
-            .get_tv_season_episode_details(
-                show_id,
+        let client = tmdb_configuration(api_key)?;
+        let details = tv_episode_details(
+            &client,
+            TvEpisodeDetailsParams {
+                series_id: show_id,
                 season_number,
                 episode_number,
-                Some(&language),
-                None,
-                Some("credits"),
+                append_to_response: Some("credits".into()),
+                language: Some(language.clone()),
+            },
+        )
+        .map_err(|error| {
+            format!(
+                "TMDB episode lookup for tv:{}:season:{}:episode:{} failed: {}",
+                show_external_id,
+                season_number,
+                episode_number,
+                tmdb_api_error(error)
             )
-            .map_err(|error| {
-                format!(
-                    "TMDB episode lookup for tv:{}:season:{}:episode:{} failed: {}",
-                    show_external_id, season_number, episode_number, error
-                )
-            })?;
+        })?;
         let payload_json = enriched_tmdb_payload_json(
             &client,
             &details,
@@ -488,7 +541,7 @@ pub(crate) async fn fetch_person_metadata(
     })?;
 
     run_tmdb_blocking(move || {
-        let client = TmdbApiClient::new_with_api_key(api_key);
+        let client = tmdb_configuration(api_key)?;
         Ok(
             tmdb_cached_person_detail(&client, person_id, &language, &image_languages)
                 .and_then(|person| tmdb_person_from_detail(&person, person_id)),
@@ -563,8 +616,83 @@ where
         .map_err(|error| format!("TMDB request task failed: {}", error))?
 }
 
+fn tmdb_configuration(api_key: String) -> Result<TmdbConfiguration, String> {
+    let client = Client::builder()
+        .https_only(true)
+        .redirect(Policy::custom(|attempt| {
+            attempt.error("TMDB API redirects are disabled")
+        }))
+        .build()
+        .map_err(|error| format!("Could not initialize TMDB HTTP client: {error}"))?;
+    Ok(TmdbConfiguration {
+        base_path: TMDB_ORIGIN.into(),
+        user_agent: Some(concat!("Koko/", env!("CARGO_PKG_VERSION")).into()),
+        client,
+        basic_auth: None,
+        oauth_access_token: None,
+        bearer_access_token: None,
+        api_key: Some(ApiKey {
+            prefix: None,
+            key: api_key,
+        }),
+    })
+}
+
+fn tmdb_request(
+    client: &TmdbConfiguration,
+    path: &str,
+    query: &[(&str, &str)],
+) -> RequestBuilder {
+    let mut request = client
+        .client
+        .get(format!("{TMDB_ORIGIN}/3/{path}"))
+        .query(query);
+    if let Some(api_key) = &client.api_key {
+        request = request.query(&[("api_key", &api_key.key)]);
+    }
+    if let Some(user_agent) = &client.user_agent {
+        request = request.header("User-Agent", user_agent);
+    }
+    request
+}
+
+fn send_tmdb_request(request: RequestBuilder) -> Result<Value, String> {
+    request
+        .send()
+        .and_then(|response| response.error_for_status())
+        .and_then(|response| response.json())
+        .map(Value::Object)
+        .map_err(|error| error.without_url().to_string())
+}
+
+fn localized_tmdb_details_request(
+    client: &TmdbConfiguration,
+    path: &str,
+    language: &str,
+    image_languages: &str,
+    append_to_response: &str,
+) -> RequestBuilder {
+    // The generated details calls do not expose include_image_language.
+    tmdb_request(
+        client,
+        path,
+        &[
+            ("language", language),
+            ("include_image_language", image_languages),
+            ("append_to_response", append_to_response),
+        ],
+    )
+}
+
+fn tmdb_api_error<T>(error: TmdbApiError<T>) -> String {
+    match error {
+        TmdbApiError::Reqwest(error) => error.without_url().to_string(),
+        error => error.to_string(),
+    }
+}
+
 fn enriched_tmdb_payload_json<T: serde::Serialize>(
-    client: &TmdbApiClient,
+    client: &TmdbConfiguration,
     details: &T,
     language: &str,
     image_languages: &str,
@@ -579,7 +707,7 @@ fn enriched_tmdb_payload_json<T: serde::Serialize>(
 }
 
 fn enrich_tmdb_collection_payload(
-    client: &TmdbApiClient,
+    client: &TmdbConfiguration,
     payload: &mut Value,
     language: &str,
 ) {
@@ -617,7 +745,7 @@ fn enrich_tmdb_collection_payload(
 }
 
 fn enrich_tmdb_people_payload(
-    client: &TmdbApiClient,
+    client: &TmdbConfiguration,
     payload: &mut Value,
     language: &str,
     image_languages: &str,
@@ -706,7 +834,7 @@ fn enrich_tmdb_people_payload(
 }
 
 fn tmdb_cached_person_detail(
-    client: &TmdbApiClient,
+    client: &TmdbConfiguration,
     person_id: i32,
     language: &str,
     image_languages: &str,
@@ -726,16 +854,14 @@ fn tmdb_cached_person_detail(
         }
     }
 
-    let details = client
-        .people_api()
-        .get_person_details(
-            person_id,
-            Some(language),
-            Some(image_languages),
-            Some("combined_credits,external_ids,images"),
-        )
-        .ok()?;
-    let mut value = serde_json::to_value(details).ok()?;
+    let mut value = send_tmdb_request(localized_tmdb_details_request(
+        client,
+        &format!("person/{person_id}"),
+        language,
+        image_languages,
+        "combined_credits,external_ids,images",
+    ))
+    .ok()?;
     let known_for = tmdb_known_for_from_person_payload(&value);
     if let Some(map) = value.as_object_mut() {
         map.insert(
@@ -749,7 +875,7 @@ fn tmdb_cached_person_detail(
 }
 
 fn tmdb_cached_collection_detail(
-    client: &TmdbApiClient,
+    client: &TmdbConfiguration,
     collection_id: i32,
     language: &str,
 ) -> Option<Value> {
@@ -767,10 +893,14 @@ fn tmdb_cached_collection_detail(
         }
     }
 
-    let details = client
-        .collections_api()
-        .get_collection_details(collection_id, Some(language))
-        .ok()?;
+    let details = collection_details(
+        client,
+        CollectionDetailsParams {
+            collection_id,
+            language: Some(language.into()),
+        },
+    )
+    .ok()?;
     let value = serde_json::to_value(details).ok()?;
     write_metadata_response_cache_text(&cache_key, &value.to_string());
     Some(value)
@@ -823,10 +953,10 @@ fn matches_important_tmdb_crew_role(role: &str) -> bool {
     )
 }
 
-fn search_result_from_value(item: Value) -> Option<MetadataSearchResult> {
+fn search_result_from_value(item: &Value) -> Option<MetadataSearchResult> {
     use response::MultiSearchResult;
     let (id, media_type, title, date, overview, poster, backdrop) =
-        match serde_json::from_value(item).ok()? {
+        match MultiSearchResult::deserialize(item).ok()? {
             MultiSearchResult::Movie(item) => (
                 item.id,
                 "movie",
@@ -869,7 +999,7 @@ fn search_result_from_value(item: Value) -> Option<MetadataSearchResult> {
     })
 }
 
-fn movie_search_result_from_object(item: MovieObject) -> Option<MetadataSearchResult> {
+fn movie_search_result_from_object(item: MovieListItem) -> Option<MetadataSearchResult> {
     let external_id = item.id?.to_string();
     let title = item
         .title
@@ -909,66 +1039,23 @@ fn movie_search_result_from_object(item: MovieObject) -> Option<MetadataSearchRe
     })
 }
 
-fn movie_snapshot_from_details(
+fn snapshot_from_details(
     external_id: &str,
-    details: &MovieDetails,
+    media_type: &str,
+    details: &Value,
 ) -> StoredMetadataSnapshot {
+    let (title_key, date_key) =
+        if media_type == "tv" { ("name", "first_air_date") } else { ("title", "release_date") };
+    let field = |key| details.get(key).and_then(Value::as_str);
     StoredMetadataSnapshot {
         provider_id: MetadataProviderId::Tmdb,
         external_id: external_id.to_string(),
-        media_type: Some("movie".into()),
-        title: details.title.clone(),
-        overview: details
-            .overview
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(ToOwned::to_owned),
-        artwork_url: details
-            .poster_path
-            .as_deref()
-            .map(|path| tmdb_image_url(path, "w500")),
-        backdrop_url: details
-            .backdrop_path
-            .as_deref()
-            .map(|path| tmdb_image_url(path, "w1280")),
-        release_year: details
-            .release_date
-            .clone()
-            .and_then(|value| extract_release_year(Some(value))),
-        locale_key: crate::metadata::DEFAULT_METADATA_LOCALE.to_string(),
-        provider_locale_key: None,
-        provider_payload_json: serde_json::to_string(details).ok(),
-    }
-}
-
-fn tv_snapshot_from_details(
-    external_id: &str,
-    details: &TvDetails,
-) -> StoredMetadataSnapshot {
-    StoredMetadataSnapshot {
-        provider_id: MetadataProviderId::Tmdb,
-        external_id: external_id.to_string(),
-        media_type: Some("tv".into()),
-        title: details.name.clone(),
-        overview: details
-            .overview
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(ToOwned::to_owned),
-        artwork_url: details
-            .poster_path
-            .as_deref()
-            .map(|path| tmdb_image_url(path, "w500")),
-        backdrop_url: details
-            .backdrop_path
-            .as_deref()
-            .map(|path| tmdb_image_url(path, "w1280")),
-        release_year: details
-            .first_air_date
-            .clone()
-            .and_then(|value| extract_release_year(Some(value))),
+        media_type: Some(media_type.into()),
+        title: field(title_key).map(ToOwned::to_owned),
+        overview: text_field(details, "overview"),
+        artwork_url: field("poster_path").map(|path| tmdb_image_url(path, "w500")),
+        backdrop_url: field("backdrop_path").map(|path| tmdb_image_url(path, "w1280")),
+        release_year: extract_release_year(field(date_key).map(ToOwned::to_owned)),
         locale_key: crate::metadata::DEFAULT_METADATA_LOCALE.to_string(),
         provider_locale_key: None,
         provider_payload_json: serde_json::to_string(details).ok(),
@@ -978,7 +1065,7 @@ fn tv_snapshot_from_details(
 fn season_snapshot_from_details(
     show_external_id: &str,
     season_number: i32,
-    details: &SeasonDetails,
+    details: &TvSeasonDetails,
 ) -> StoredMetadataSnapshot {
     StoredMetadataSnapshot {
         provider_id: MetadataProviderId::Tmdb,
@@ -1010,7 +1097,7 @@ fn episode_snapshot_from_details(
     show_external_id: &str,
     season_number: i32,
     episode_number: i32,
-    details: &EpisodeDetails,
+    details: &TvEpisodeDetails,
 ) -> StoredMetadataSnapshot {
     StoredMetadataSnapshot {
         provider_id: MetadataProviderId::Tmdb,
@@ -1692,6 +1779,117 @@ fn sort_and_dedupe_people(people: Vec<ProviderMetadataPerson>) -> Vec<ProviderMe
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tmdb_client_rejects_http() {
+        let client = super::tmdb_configuration("test-key".into()).unwrap();
+        let error = client.client.get("http://127.0.0.1:0/").send().unwrap_err();
+        assert!(error.is_builder());
+    }
+
+    #[test]
+    fn tmdb_multi_search_keeps_show_year_and_ignores_other_media() {
+        let payload = serde_json::json!({"results": [
+            {"media_type": "person", "id": 1, "name": "Person"},
+            {"media_type": "tv", "id": 2, "name": "A & B", "first_air_date": "2020-04-01"}
+        ]});
+        let results = super::tmdb_search_results(&payload).collect::<Vec<_>>();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].title, "A & B");
+        assert_eq!(results[0].release_year, Some(2020));
+        let mut client = super::tmdb_configuration("test-key".into()).unwrap();
+        client.base_path = "http://127.0.0.1:0".into();
+        let request = super::tmdb_search_request(&client, "A & B", "fr-FR")
+            .build()
+            .unwrap();
+        let url = request.url();
+        assert_eq!(url.scheme(), "https");
+        assert_eq!(url.host_str(), Some("api.themoviedb.org"));
+        assert_eq!(url.path(), "/3/search/multi");
+        assert_eq!(
+            url.query_pairs()
+                .collect::<std::collections::BTreeMap<_, _>>(),
+            [
+                ("api_key".into(), "test-key".into()),
+                ("include_adult".into(), "false".into()),
+                ("language".into(), "fr-FR".into()),
+                ("page".into(), "1".into()),
+                ("query".into(), "A & B".into())
+            ]
+            .into_iter()
+            .collect()
+        );
+    }
+
+    #[test]
+    fn tmdb_snapshots_use_the_title_and_date_from_the_selected_endpoint() {
+        let details = serde_json::json!({
+            "title": "Movie title",
+            "name": "TV title",
+            "release_date": "2001-01-01",
+            "first_air_date": "2020-01-01"
+        });
+
+        for (media_type, title, year) in [
+            ("movie", "Movie title", 2001),
+            ("tv", "TV title", 2020),
+        ] {
+            let snapshot = super::snapshot_from_details("42", media_type, &details);
+            assert_eq!(snapshot.media_type.as_deref(), Some(media_type));
+            assert_eq!(snapshot.title.as_deref(), Some(title));
+            assert_eq!(snapshot.release_year, Some(year));
+        }
+    }
+
+    #[test]
+    fn tmdb_localized_details_preserve_image_languages_and_appended_metadata() {
+        let details = serde_json::json!({
+            "name": "Une série",
+            "first_air_date": "2020-01-01",
+            "external_ids": {"tvdb_id": 1234},
+            "images": {"logos": [{"file_path": "/fr.svg", "file_type": ".svg"}]}
+        });
+        let client = super::tmdb_configuration("test-key".into()).unwrap();
+        let images = super::tmdb_include_image_languages("fr-FR");
+        let request = super::localized_tmdb_details_request(
+            &client,
+            "tv/42",
+            "fr-FR",
+            &images,
+            "images,external_ids",
+        )
+        .build()
+        .unwrap();
+        let snapshot = super::snapshot_from_details("42", "tv", &details);
+        assert_eq!(snapshot.title.as_deref(), Some("Une série"));
+        assert_eq!(snapshot.release_year, Some(2020));
+        let metadata = super::metadata_details(&snapshot);
+        assert_eq!(
+            metadata.logo_url.as_deref(),
+            Some("https://image.tmdb.org/t/p/w500/fr.svg")
+        );
+        assert!(
+            metadata
+                .external_ids
+                .iter()
+                .any(|id| id.source == "thetvdb" && id.external_id == "1234")
+        );
+        let url = request.url();
+        assert_eq!(url.scheme(), "https");
+        assert_eq!(url.host_str(), Some("api.themoviedb.org"));
+        assert_eq!(url.path(), "/3/tv/42");
+        assert_eq!(
+            url.query_pairs()
+                .collect::<std::collections::BTreeMap<_, _>>(),
+            [
+                ("api_key".into(), "test-key".into()),
+                ("append_to_response".into(), "images,external_ids".into()),
+                ("include_image_language".into(), "fr,null".into()),
+                ("language".into(), "fr-FR".into())
+            ]
+            .into_iter()
+            .collect()
+        );
+    }
     #[tokio::test]
     async fn blocking_tmdb_requests_inherit_the_refresh_cache_policy() {
         let bypassed = crate::metadata::cache_policy::fresh(async {
@@ -1721,8 +1919,8 @@ mod tests {
             "release_date": "1900-01-01",
             "first_air_date": "2020-01-01"
         });
-        let movie = super::search_result_from_value(movie).unwrap();
-        let show = super::search_result_from_value(show).unwrap();
+        let movie = super::search_result_from_value(&movie).unwrap();
+        let show = super::search_result_from_value(&show).unwrap();
         assert_eq!(
             (movie.title.as_str(), movie.release_year),
             ("Movie", Some(2000))
