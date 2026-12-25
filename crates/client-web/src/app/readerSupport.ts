@@ -89,14 +89,14 @@ export function sanitizeBookDocument(html: string): string {
     }
   };
   DOMPurify.addHook('uponSanitizeElement', inspect);
-  let clean: Node;
+  let clean: Element | null;
   try {
     clean = DOMPurify.sanitize(html, { WHOLE_DOCUMENT: false, FORCE_BODY: true, RETURN_DOM: true,
       FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'base', 'meta', 'link'],
       ALLOWED_URI_REGEXP: /^(?:https?:|blob:|[^:]*$)/i });
   } finally { DOMPurify.removeHook('uponSanitizeElement', inspect); }
-  const source = clean.ownerDocument?.documentElement;
-  if (!source) throw new Error('Book document unavailable.');
+  const source = clean?.ownerDocument?.documentElement;
+  if (!clean || !source) throw new Error('Book document unavailable.');
   const doc = document.implementation.createHTMLDocument();
   // Import the sanitized body itself so book-specific classes and styles survive.
   doc.body.replaceWith(doc.importNode(clean, true));
