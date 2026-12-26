@@ -20,6 +20,7 @@ on:
 env:
   APP_ID: dev.lizardbyte.app.Koko
   FREEDESKTOP_SDK_VERSION: "25.08"
+  # renovate: node-version
   NODE_VERSION: "24"
 
 jobs:
@@ -137,6 +138,7 @@ jobs:
             -e "s|@BUILD_VERSION@|${INPUT_RELEASE_VERSION}|g" \
             -e "s|@GITHUB_CLONE_URL@|${clone_url}|g" \
             -e "s|@GITHUB_COMMIT@|${commit}|g" \
+            -e "s|@NODE_VERSION@|${NODE_VERSION}|g" \
             "build/${APP_ID}.yml"
 
           sed -i \
