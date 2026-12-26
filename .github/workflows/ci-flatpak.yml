@@ -21,7 +21,6 @@ env:
   APP_ID: dev.lizardbyte.app.Koko
   FREEDESKTOP_SDK_VERSION: "25.08"
   NODE_VERSION: "24"
-  PYTHON_VERSION: "3.14"
 
 jobs:
   flatpak:
@@ -46,9 +45,10 @@ jobs:
           submodules: recursive
 
       - name: Setup Python
+        id: setup-python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version: '3.14'
 
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
@@ -56,9 +56,10 @@ jobs:
           enable-cache: true
 
       - name: Sync Python tools
+        env:
+          UV_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: |
           uv sync --locked --only-group flatpak \
-            --python "${PYTHON_VERSION}" \
             --no-build \
             --no-install-project \
             --no-python-downloads \
