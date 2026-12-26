@@ -15,7 +15,7 @@
     "validate": "run-s lint check test build"
   },
   "dependencies": {
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "foliate-js": "1.0.1",
     "libarchive.js": "2.0.2",
     "lucide": "1.94.0",
