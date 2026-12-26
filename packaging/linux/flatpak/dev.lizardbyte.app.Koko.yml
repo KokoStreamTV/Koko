@@ -1,14 +1,14 @@
 ---
 app-id: dev.lizardbyte.app.Koko
 runtime: org.freedesktop.Platform
-runtime-version: "25.08"
+runtime-version: "@FREEDESKTOP_SDK_VERSION@"
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 add-build-extensions:
-  org.freedesktop.Sdk.Extension.node24:
-    directory: lib/sdk/node24
-    version: "25.08"
+  org.freedesktop.Sdk.Extension.node@NODE_VERSION@:
+    directory: lib/sdk/node@NODE_VERSION@
+    version: "@FREEDESKTOP_SDK_VERSION@"
     no-autodownload: true
     autodelete: false
 command: koko
@@ -44,7 +44,7 @@ modules:
       secret-env:
         - KOKO_FANART_PROJECT_API_KEY
         - KOKO_LRCLIB_APPLICATION_ID
-      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node24/bin
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node@NODE_VERSION@/bin
       env:
         # CMake applies jitterentropy's required -O0 after the SDK's optimization flags.
         AWS_LC_SYS_CMAKE_BUILDER: "1"
@@ -55,7 +55,7 @@ modules:
         LD_LIBRARY_PATH: /app/lib
         LIBRARY_PATH: /app/lib
         npm_config_cache: /run/build/koko/flatpak-node/npm-cache
-        npm_config_nodedir: /usr/lib/sdk/node24
+        npm_config_nodedir: /usr/lib/sdk/node@NODE_VERSION@
         npm_config_offline: "true"
         NPM_CONFIG_LOGLEVEL: info
         PKG_CONFIG_PATH: /app/lib/pkgconfig:/app/share/pkgconfig
