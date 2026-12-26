@@ -1,14 +1,14 @@
 ---
 app-id: dev.lizardbyte.app.Koko
 runtime: org.freedesktop.Platform
-runtime-version: "25.08"
+runtime-version: "@FREEDESKTOP_SDK_VERSION@"
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 add-build-extensions:
   org.freedesktop.Sdk.Extension.node@NODE_VERSION@:
     directory: lib/sdk/node@NODE_VERSION@
-    version: "25.08"
+    version: "@FREEDESKTOP_SDK_VERSION@"
     no-autodownload: true
     autodelete: false
 command: koko
