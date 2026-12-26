@@ -195,6 +195,9 @@ jobs:
 
       - name: Build web client
         working-directory: crates/client-web
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+          KOKO_NO_DEFAULT_FEATURES: ${{ matrix.cargo_features == '--no-default-features' }}
         run: |
           npm ci --ignore-scripts
           npm run validate
@@ -287,8 +290,10 @@ jobs:
             extension=".exe"
           fi
 
+          # An include pattern keeps the web root relative to the executable.
           7z a "./artifacts/koko-${{ matrix.target }}.7z" \
             "./assets" \
+            '-i!crates/client-web/dist/*' \
             "./target/${{ matrix.target }}/release/koko${extension}" \
             "./target/${{ matrix.target }}/release/ffmpeg"
 
