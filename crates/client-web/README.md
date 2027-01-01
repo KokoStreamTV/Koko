@@ -41,13 +41,17 @@ set VITE_API_BASE_URL=https://127.0.0.1:9191
 npm run dev
 ```
 
-Build the client:
+Build the client with the repository's Rust toolchain and Node.js installed:
 
 ```cmd
 npm run build
 ```
 
 After building, the Rust server serves the generated bundle from `crates/client-web/dist`.
+The standalone `licenses.html` page contains the web and server dependency notices.
+For cross builds set `CARGO_BUILD_TARGET` to the server target and set
+`KOKO_NO_DEFAULT_FEATURES=true` for a server built with `--no-default-features`.
+Offline builds need the locked crates available locally.
 
 Type-check the client:
 
